@@ -19,6 +19,8 @@ Date format must be YYYY-MM-DD and the date range cannot exceed 31 days.
 
 The optional `filter[include_impersonations][eq]` parameter accepts `true` (the default) or `false`. With `false`, the response excludes impersonated sessions.
 
+With a directory token and no `X-On-Behalf-Of` header, the response includes the staff members of all businesses in the directory, and `business_uid` is `null`.
+
 ## Prerequisites
 
 No prerequisites required for this endpoint.
