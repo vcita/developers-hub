@@ -46,28 +46,9 @@
                   "type": "string",
                   "enum": [
                     "unknown_code",
-                    "missing_requirement",
                     "not_a_sub_category"
                   ],
-                  "description": "Why the category is not available. Present on `category_not_available` only.\n\n* `unknown_code` - No category has this code.\n* `missing_requirement` - The business lacks a feature flag or an app that the category or its parent needs.\n* `not_a_sub_category` - The code is a top-level category. A rule needs one of its sub-categories."
-                },
-                "missing": {
-                  "type": "object",
-                  "description": "The feature flags and the apps that the business lacks for the category or its parent. Present when `reason` is `missing_requirement` (e.g., {\"feature_flags\": [], \"apps\": [\"aireceptionist\"]}).",
-                  "properties": {
-                    "feature_flags": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "apps": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  }
+                  "description": "Why the category is not available. Present on `category_not_available` only.\n\n* `unknown_code` - No category has this code.\n* `not_a_sub_category` - The code is a top-level category. A rule needs one of its sub-categories."
                 },
                 "suggestions": {
                   "type": "array",
@@ -102,7 +83,7 @@
           "category_code": {
             "type": "string",
             "maxLength": 50,
-            "description": "The category code of the business rule, stored as sent and returned as sent (e.g., \"tone_of_voice\", \"lead_handling\"). It is the code of today, a legacy code (`tone_of_voice`, `policies_and_info`, `things_to_avoid`, `faq`, `client_facing_bot_policies`, `lead_handling`, `client_handling`) or a sub-category code of the category tree. A sub-category code that has a legacy code is stored as that legacy code (e.g., `ai_receptionist_policy` as `policies_and_info`). The rule must land in a sub-category that is available for the business, else 400 with the code `category_not_available`, a `reason`, a `message`, `missing` and `suggestions`.",
+            "description": "The category code of the business rule, stored as sent and returned as sent (e.g., \"tone_of_voice\", \"lead_handling\"). It is the code of today, a legacy code (`tone_of_voice`, `policies_and_info`, `things_to_avoid`, `faq`, `client_facing_bot_policies`, `lead_handling`, `client_handling`) or a sub-category code of the category tree. A sub-category code that has a legacy code is stored as that legacy code (e.g., `ai_receptionist_policy` as `policies_and_info`). The rule must land in a sub-category of the catalog, else 400 with the code `category_not_available`, a `reason`, a `message` and `suggestions`. A sub-category that is not available to the business is accepted, as before: the business can add rules to it, and the reads hide it until the business gets the flag or app.",
             "example": "tone_of_voice"
           },
           "new_category_code": {
@@ -158,7 +139,7 @@
           "category_code": {
             "type": "string",
             "maxLength": 50,
-            "description": "The category code of the business rule, stored as sent and returned as sent (e.g., \"tone_of_voice\", \"lead_handling\"). It is the code of today, a legacy code (`tone_of_voice`, `policies_and_info`, `things_to_avoid`, `faq`, `client_facing_bot_policies`, `lead_handling`, `client_handling`) or a sub-category code of the category tree. A sub-category code that has a legacy code is stored as that legacy code (e.g., `ai_receptionist_policy` as `policies_and_info`). The rule must land in a sub-category that is available for the business, else 400 with the code `category_not_available`, a `reason`, a `message`, `missing` and `suggestions`."
+            "description": "The category code of the business rule, stored as sent and returned as sent (e.g., \"tone_of_voice\", \"lead_handling\"). It is the code of today, a legacy code (`tone_of_voice`, `policies_and_info`, `things_to_avoid`, `faq`, `client_facing_bot_policies`, `lead_handling`, `client_handling`) or a sub-category code of the category tree. A sub-category code that has a legacy code is stored as that legacy code (e.g., `ai_receptionist_policy` as `policies_and_info`). The rule must land in a sub-category of the catalog, else 400 with the code `category_not_available`, a `reason`, a `message` and `suggestions`. A sub-category that is not available to the business is accepted, as before: the business can add rules to it, and the reads hide it until the business gets the flag or app."
           },
           "new_category_code": {
             "type": "string",
@@ -310,7 +291,7 @@
                   "category_code": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "The category of business rules to extract from the content. All extracted rules will be assigned to this category. If no category supplied, the system will attempt to infer the category based on the content. It must be the code of a sub-category that is available for the business, see `GET /v3/ai/business_rule_categories` (e.g., \"policies_and_info\", \"faq\"). Another code returns 400 with the code `INVALID_CATEGORY_CODE`. A generated rule whose code is not an available sub-category gets `policies_and_info`. Each generated rule keeps the sent code in `category_code`. `new_category_code` gets the sub-category of the tree: `lead_handling` gets `ai_receptionist_policy`, and `client_facing_bot_policies` gets `knowledge_item` with `load_mode` `search`.",
+                    "description": "The category of business rules to extract from the content. All extracted rules will be assigned to this category. If no category supplied, the system will attempt to infer the category based on the content. It must be a code that maps to a sub-category of the catalog (e.g., \"policies_and_info\", \"faq\"). Another code returns 400 with the code `INVALID_CATEGORY_CODE`. A generated rule keeps the `category_code` that it gets today: `tone_of_voice`, `faq`, `things_to_avoid`, `policies_and_info`, `client_facing_bot_policies` and `client_handling` stay, and every other code, `lead_handling` included, becomes `policies_and_info`. `new_category_code` gets the sub-category of the sent code when it matches: `lead_handling` gets `ai_receptionist_policy`, and `client_facing_bot_policies` gets `knowledge_item` with `load_mode` `search`.",
                     "example": "policies_and_info"
                   },
                   "schema_description": {
@@ -778,7 +759,7 @@
       "post": {
         "operationId": "BusinessRulesController_createBusinessRule",
         "summary": "Create a Business Rule",
-        "description": "## Overview\nCreate a new business rule for the authenticated business. The business comes from the token. `source` and `metadata` are stored only for an app token that acts for a staff member; a staff token gets `source: user` and `metadata: null`.\n\nThe rule must land in a sub-category that is available for the business (`new_category_code`, sent or set from `category_code`). Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, names what the business lacks in `missing`, and lists the sub-categories that fit in `suggestions`. The response holds the stored code in `category_code`, the sub-category of the tree in `new_category_code` and its parent in `parent_category_code`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
+        "description": "## Overview\nCreate a new business rule for the authenticated business. The business comes from the token. `source` and `metadata` are stored only for an app token that acts for a staff member; a staff token gets `source: user` and `metadata: null`.\n\nThe rule must land in a sub-category of the catalog (`new_category_code`, sent or set from `category_code`). A sub-category that is not available to the business is accepted. Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, names what the business lacks in `missing`, and lists the sub-categories that fit in `suggestions`. The response holds the stored code in `category_code`, the sub-category of the tree in `new_category_code` and its parent in `parent_category_code`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -861,17 +842,9 @@
                   "errors": [
                     {
                       "code": "category_not_available",
-                      "reason": "missing_requirement",
-                      "message": "AI Receptionist is not available: the business has not installed the AI Receptionist app.",
-                      "missing": {
-                        "feature_flags": [],
-                        "apps": [
-                          "aireceptionist"
-                        ]
-                      },
-                      "suggestions": [
-                        "policies_and_info"
-                      ]
+                      "reason": "unknown_code",
+                      "message": "There is no category \"not_a_category\".",
+                      "suggestions": []
                     }
                   ]
                 }
@@ -901,25 +874,6 @@
                     {
                       "code": "forbidden",
                       "message": "This endpoint is available for staff tokens only"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service unavailable - core did not answer and there is no earlier access of the business",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "errors": [
-                    {
-                      "code": "service_unavailable",
-                      "message": "The business access to categories is not available now"
                     }
                   ]
                 }
@@ -1363,7 +1317,7 @@
       "put": {
         "operationId": "BusinessRulesController_updateBusinessRule",
         "summary": "Update a Business Rule",
-        "description": "## Overview\nUpdate a business rule of the authenticated business by UID. Only `category_code`, `new_category_code`, `content`, `status` and `sort_order` change; other fields in the body are ignored. A rule of another business returns 404.\n\nThe rule must land in a sub-category that is available for the business (`new_category_code`, sent or set from `category_code`). Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, names what the business lacks in `missing`, and lists the sub-categories that fit in `suggestions`. The response holds the stored code in `category_code`, the sub-category of the tree in `new_category_code` and its parent in `parent_category_code`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
+        "description": "## Overview\nUpdate a business rule of the authenticated business by UID. Only `category_code`, `new_category_code`, `content`, `status` and `sort_order` change; other fields in the body are ignored. A rule of another business returns 404.\n\nThe rule must land in a sub-category of the catalog (`new_category_code`, sent or set from `category_code`). A sub-category that is not available to the business is accepted. Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, names what the business lacks in `missing`, and lists the sub-categories that fit in `suggestions`. The response holds the stored code in `category_code`, the sub-category of the tree in `new_category_code` and its parent in `parent_category_code`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
         "parameters": [
           {
             "name": "uid",
@@ -1456,17 +1410,9 @@
                   "errors": [
                     {
                       "code": "category_not_available",
-                      "reason": "missing_requirement",
-                      "message": "AI Receptionist is not available: the business has not installed the AI Receptionist app.",
-                      "missing": {
-                        "feature_flags": [],
-                        "apps": [
-                          "aireceptionist"
-                        ]
-                      },
-                      "suggestions": [
-                        "policies_and_info"
-                      ]
+                      "reason": "unknown_code",
+                      "message": "There is no category \"not_a_category\".",
+                      "suggestions": []
                     }
                   ]
                 }
@@ -1515,25 +1461,6 @@
                     {
                       "code": "not_found",
                       "message": "Business rule not found"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service unavailable - core did not answer and there is no earlier access of the business",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "errors": [
-                    {
-                      "code": "service_unavailable",
-                      "message": "The business access to categories is not available now"
                     }
                   ]
                 }
