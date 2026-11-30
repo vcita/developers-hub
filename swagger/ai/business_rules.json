@@ -102,8 +102,13 @@
           "category_code": {
             "type": "string",
             "maxLength": 50,
-            "description": "The category code of the business rule. It must be the code of a sub-category that is available for the business, see `GET /v3/ai/business_rule_categories`. A top-level category, an unknown code or a sub-category that is not available returns 400 with the code `category_not_available`, a `reason`, a `message`, `missing` and `suggestions`. The sub-category codes are `tone_of_voice`, `policies_and_info`, `things_to_avoid` (Reply to clients), `ai_receptionist_tone_of_voice`, `ai_receptionist_policy`, `ai_receptionist_what_to_avoid` (AI Receptionist), `preferences_whats_important`, `preferences_things_to_avoid` (Preferences & Priorities), `faq`, `knowledge_item`, `document` (Knowledge & Files) (e.g., \"tone_of_voice\", \"knowledge_item\"). The legacy code `client_handling` is also accepted: the rule gets `category_code` `policies_and_info` and `legacy_category_code` `client_handling`. The legacy codes `lead_handling` and `client_facing_bot_policies` are also accepted: `lead_handling` is stored as `ai_receptionist_policy`, and `client_facing_bot_policies` as `knowledge_item` with `load_mode` `search`. The rule keeps the sent code as `legacy_category_code`.",
+            "description": "The category code of the business rule, stored as sent and returned as sent (e.g., \"tone_of_voice\", \"lead_handling\"). It is the code of today, a legacy code (`tone_of_voice`, `policies_and_info`, `things_to_avoid`, `faq`, `client_facing_bot_policies`, `lead_handling`, `client_handling`) or a sub-category code of the category tree. A sub-category code that has a legacy code is stored as that legacy code (e.g., `ai_receptionist_policy` as `policies_and_info`). The rule must land in a sub-category that is available for the business, else 400 with the code `category_not_available`, a `reason`, a `message`, `missing` and `suggestions`.",
             "example": "tone_of_voice"
+          },
+          "new_category_code": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "The code of the sub-category of the category tree, see `GET /v3/ai/business_rule_categories` (e.g., \"ai_receptionist_policy\"). Optional. It must match `category_code`: the legacy code that maps to it, or the same code. A pair that does not match returns 400. Without it, the service sets it from `category_code`: `client_handling` to `policies_and_info`, `lead_handling` to `ai_receptionist_policy`, `client_facing_bot_policies` to `knowledge_item` (with `load_mode` `search`), and a code of Reply to clients or Knowledge & Files to the same code."
           },
           "source": {
             "type": "string",
@@ -153,7 +158,12 @@
           "category_code": {
             "type": "string",
             "maxLength": 50,
-            "description": "The category code of the business rule. It must be the code of a sub-category that is available for the business, see `GET /v3/ai/business_rule_categories`. A top-level category, an unknown code or a sub-category that is not available returns 400 with the code `category_not_available`, a `reason`, a `message`, `missing` and `suggestions`. The sub-category codes are `tone_of_voice`, `policies_and_info`, `things_to_avoid` (Reply to clients), `ai_receptionist_tone_of_voice`, `ai_receptionist_policy`, `ai_receptionist_what_to_avoid` (AI Receptionist), `preferences_whats_important`, `preferences_things_to_avoid` (Preferences & Priorities), `faq`, `knowledge_item`, `document` (Knowledge & Files) (e.g., \"tone_of_voice\", \"knowledge_item\"). The legacy code `client_handling` is also accepted: the rule gets `category_code` `policies_and_info` and `legacy_category_code` `client_handling`. The legacy codes `lead_handling` and `client_facing_bot_policies` are also accepted: `lead_handling` is stored as `ai_receptionist_policy`, and `client_facing_bot_policies` as `knowledge_item` with `load_mode` `search`. The rule keeps the sent code as `legacy_category_code`."
+            "description": "The category code of the business rule, stored as sent and returned as sent (e.g., \"tone_of_voice\", \"lead_handling\"). It is the code of today, a legacy code (`tone_of_voice`, `policies_and_info`, `things_to_avoid`, `faq`, `client_facing_bot_policies`, `lead_handling`, `client_handling`) or a sub-category code of the category tree. A sub-category code that has a legacy code is stored as that legacy code (e.g., `ai_receptionist_policy` as `policies_and_info`). The rule must land in a sub-category that is available for the business, else 400 with the code `category_not_available`, a `reason`, a `message`, `missing` and `suggestions`."
+          },
+          "new_category_code": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "The code of the sub-category of the category tree, see `GET /v3/ai/business_rule_categories` (e.g., \"ai_receptionist_policy\"). Optional. It must match `category_code`: the legacy code that maps to it, or the same code. A pair that does not match returns 400. Without it, the service sets it from `category_code`: `client_handling` to `policies_and_info`, `lead_handling` to `ai_receptionist_policy`, `client_facing_bot_policies` to `knowledge_item` (with `load_mode` `search`), and a code of Reply to clients or Knowledge & Files to the same code."
           }
         },
         "description": "Only `category_code`, `content`, `status` and `sort_order` change. Other fields in the body are ignored."
@@ -300,7 +310,7 @@
                   "category_code": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "The category of business rules to extract from the content. All extracted rules will be assigned to this category. If no category supplied, the system will attempt to infer the category based on the content. It must be the code of a sub-category that is available for the business, see `GET /v3/ai/business_rule_categories` (e.g., \"policies_and_info\", \"faq\"). Another code returns 400 with the code `INVALID_CATEGORY_CODE`. A generated rule whose code is not an available sub-category gets `policies_and_info`. A rule with `lead_handling` is stored as `ai_receptionist_policy`, and a rule with `client_facing_bot_policies` as `knowledge_item` with `load_mode` `search`. Both keep the sent code as `legacy_category_code`.",
+                    "description": "The category of business rules to extract from the content. All extracted rules will be assigned to this category. If no category supplied, the system will attempt to infer the category based on the content. It must be the code of a sub-category that is available for the business, see `GET /v3/ai/business_rule_categories` (e.g., \"policies_and_info\", \"faq\"). Another code returns 400 with the code `INVALID_CATEGORY_CODE`. A generated rule whose code is not an available sub-category gets `policies_and_info`. Each generated rule keeps the sent code in `category_code`. `new_category_code` gets the sub-category of the tree: `lead_handling` gets `ai_receptionist_policy`, and `client_facing_bot_policies` gets `knowledge_item` with `load_mode` `search`.",
                     "example": "policies_and_info"
                   },
                   "schema_description": {
@@ -477,13 +487,13 @@
       "get": {
         "operationId": "BusinessRulesController_getBusinessRules",
         "summary": "Get all Business Rules",
-        "description": "## Overview\nGet the business rules of the authenticated business.\n\nWithout `category_codes`, the response is the legacy list: every rule of the business, ordered by the legacy `category_code` and `sort_order` unless `sort` says otherwise, and narrowed only by the filters the request sends. In the legacy list, `category_code` holds the legacy code of the rule, for example `policies_and_info` for a rule in `ai_receptionist_policy`, or the tree code when the rule has no legacy code.\n\nWith `category_codes`, the response is the scoped list: the rules of those categories and of their sub-categories, with status `active` and effective load mode `always`, ordered by the catalog order of the top-level category, then of the sub-category, then the rule `sort_order`, then `uid`. Categories that are not available for the business are skipped. An explicit `status` or `load_mode` replaces these defaults. `sort` and `category_code` have no effect on the scoped list. In the scoped list, `category_code` holds the tree code of the rule.\n\nWithout `page` the response holds every matching rule, at most 500. When the cap cuts the list, the response carries the header `Warning: 299 - \"unpaginated list capped at 500 rows; use page and per_page\"`.\n\nIn the legacy list each rule has only the fields it had before the category tree: `uid`, `business_uid`, `category_code`, `content`, `status`, `source`, `created_by_staff_uid`, `updated_by_staff_uid`, `sort_order`, `metadata`, `created_at` and `updated_at`. In the scoped list each rule has every field.\n\nWith `page` the response holds one page. A page with fewer rules than `per_page` is the last page.\n\nAvailable for **Staff** tokens.",
+        "description": "## Overview\nGet the business rules of the authenticated business.\n\nWithout `category_codes`, the response is the legacy list: every rule of the business, ordered by `category_code` and `sort_order` unless `sort` says otherwise, and narrowed only by the filters the request sends. In every list, `category_code` holds the stored code of the rule, as today.\n\nWith `category_codes`, the response is the scoped list: the rules of those categories and of their sub-categories, with status `active` and effective load mode `always`, ordered by the catalog order of the top-level category, then of the sub-category, then the rule `sort_order`, then `uid`. Categories that are not available for the business are skipped. An explicit `status` or `load_mode` replaces these defaults. `sort` and `category_code` have no effect on the scoped list. `category_codes` filters on `new_category_code`, the sub-category of the tree.\n\nWithout `page` the response holds every matching rule, at most 500. When the cap cuts the list, the response carries the header `Warning: 299 - \"unpaginated list capped at 500 rows; use page and per_page\"`.\n\nIn the legacy list each rule has only the fields it had before the category tree: `uid`, `business_uid`, `category_code`, `content`, `status`, `source`, `created_by_staff_uid`, `updated_by_staff_uid`, `sort_order`, `metadata`, `created_at` and `updated_at`. In the scoped list each rule has every field.\n\nWith `page` the response holds one page. A page with fewer rules than `per_page` is the last page.\n\nAvailable for **Staff** tokens.",
         "parameters": [
           {
             "name": "category_code",
             "required": false,
             "in": "query",
-            "description": "Filter the legacy list by category code(s), as the legacy list shows them. Accepts a single value, a repeated parameter, or a comma-separated list (e.g., \"?category_code=faq\", \"?category_code=faq&category_code=tone_of_voice\", \"?category_code=faq,tone_of_voice\"). It accepts the legacy codes (`tone_of_voice`, `policies_and_info`, `things_to_avoid`, `faq`, `client_facing_bot_policies`, `lead_handling`, `client_handling`) and the catalog codes. Another value returns 400. The scoped list ignores it.",
+            "description": "Filter the legacy list by category code(s), on the stored `category_code`. Accepts a single value, a repeated parameter, or a comma-separated list (e.g., \"?category_code=faq\", \"?category_code=faq&category_code=tone_of_voice\", \"?category_code=faq,tone_of_voice\"). It accepts the legacy codes (`tone_of_voice`, `policies_and_info`, `things_to_avoid`, `faq`, `client_facing_bot_policies`, `lead_handling`, `client_handling`) and the catalog codes. Another value returns 400. The scoped list ignores it.",
             "schema": {
               "type": "array",
               "items": {
@@ -636,8 +646,8 @@
                         "created_at": "2024-12-15T10:30:00.000Z",
                         "updated_at": "2024-12-15T10:30:00.000Z",
                         "category_code": "tone_of_voice",
+                        "new_category_code": "tone_of_voice",
                         "parent_category_code": "reply_to_clients",
-                        "legacy_category_code": "tone_of_voice",
                         "title": null,
                         "description": null,
                         "load_mode": null,
@@ -668,8 +678,8 @@
                         "created_at": "2024-12-15T11:00:00.000Z",
                         "updated_at": "2024-12-15T11:00:00.000Z",
                         "category_code": "faq",
+                        "new_category_code": "faq",
                         "parent_category_code": "knowledge_and_files",
-                        "legacy_category_code": "faq",
                         "title": null,
                         "description": null,
                         "load_mode": null,
@@ -768,7 +778,7 @@
       "post": {
         "operationId": "BusinessRulesController_createBusinessRule",
         "summary": "Create a Business Rule",
-        "description": "## Overview\nCreate a new business rule for the authenticated business. The business comes from the token. `source` and `metadata` are stored only for an app token that acts for a staff member; a staff token gets `source: user` and `metadata: null`.\n\n`category_code` must be a sub-category that is available for the business. Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, names what the business lacks in `missing`, and lists the sub-categories that fit in `suggestions`. The response holds the tree code in `category_code`, its parent in `parent_category_code` and the legacy code in `legacy_category_code`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
+        "description": "## Overview\nCreate a new business rule for the authenticated business. The business comes from the token. `source` and `metadata` are stored only for an app token that acts for a staff member; a staff token gets `source: user` and `metadata: null`.\n\nThe rule must land in a sub-category that is available for the business (`new_category_code`, sent or set from `category_code`). Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, names what the business lacks in `missing`, and lists the sub-categories that fit in `suggestions`. The response holds the stored code in `category_code`, the sub-category of the tree in `new_category_code` and its parent in `parent_category_code`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -820,8 +830,8 @@
                       "created_at": "2024-12-15T10:30:00.000Z",
                       "updated_at": "2024-12-15T10:30:00.000Z",
                       "category_code": "tone_of_voice",
+                      "new_category_code": "tone_of_voice",
                       "parent_category_code": "reply_to_clients",
-                      "legacy_category_code": "tone_of_voice",
                       "title": null,
                       "description": null,
                       "load_mode": null,
@@ -1016,9 +1026,9 @@
                         "created_at": "2024-12-15T10:30:00.000Z",
                         "updated_at": "2024-12-15T10:30:00.000Z",
                         "category_code": "tone_of_voice",
+                        "new_category_code": "tone_of_voice",
                         "title": null,
                         "description": null,
-                        "legacy_category_code": "tone_of_voice",
                         "load_mode": null,
                         "status": "active",
                         "tier": "inferred",
@@ -1145,9 +1155,9 @@
                       "created_at": "2024-12-16T14:30:00.000Z",
                       "updated_at": "2024-12-16T14:30:00.000Z",
                       "category_code": "tone_of_voice",
+                      "new_category_code": "tone_of_voice",
                       "title": null,
                       "description": null,
-                      "legacy_category_code": "tone_of_voice",
                       "load_mode": null,
                       "status": "active",
                       "tier": "inferred",
@@ -1273,8 +1283,8 @@
                       "created_at": "2024-12-15T10:30:00.000Z",
                       "updated_at": "2024-12-15T10:30:00.000Z",
                       "category_code": "tone_of_voice",
+                      "new_category_code": "tone_of_voice",
                       "parent_category_code": "reply_to_clients",
-                      "legacy_category_code": "tone_of_voice",
                       "title": null,
                       "description": null,
                       "load_mode": null,
@@ -1353,7 +1363,7 @@
       "put": {
         "operationId": "BusinessRulesController_updateBusinessRule",
         "summary": "Update a Business Rule",
-        "description": "## Overview\nUpdate a business rule of the authenticated business by UID. Only `category_code`, `content`, `status` and `sort_order` change; other fields in the body are ignored. A rule of another business returns 404.\n\n`category_code` must be a sub-category that is available for the business. Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, names what the business lacks in `missing`, and lists the sub-categories that fit in `suggestions`. The response holds the tree code in `category_code`, its parent in `parent_category_code` and the legacy code in `legacy_category_code`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
+        "description": "## Overview\nUpdate a business rule of the authenticated business by UID. Only `category_code`, `content`, `status` and `sort_order` change; other fields in the body are ignored. A rule of another business returns 404.\n\nThe rule must land in a sub-category that is available for the business (`new_category_code`, sent or set from `category_code`). Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, names what the business lacks in `missing`, and lists the sub-categories that fit in `suggestions`. The response holds the stored code in `category_code`, the sub-category of the tree in `new_category_code` and its parent in `parent_category_code`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
         "parameters": [
           {
             "name": "uid",
@@ -1415,8 +1425,8 @@
                       "created_at": "2024-12-15T10:30:00.000Z",
                       "updated_at": "2024-12-16T14:00:00.000Z",
                       "category_code": "tone_of_voice",
+                      "new_category_code": "tone_of_voice",
                       "parent_category_code": "reply_to_clients",
-                      "legacy_category_code": "tone_of_voice",
                       "title": null,
                       "description": null,
                       "load_mode": null,
@@ -1591,8 +1601,8 @@
                       "created_at": "2024-12-15T10:30:00.000Z",
                       "updated_at": "2024-12-15T10:30:00.000Z",
                       "category_code": "tone_of_voice",
+                      "new_category_code": "tone_of_voice",
                       "parent_category_code": "reply_to_clients",
-                      "legacy_category_code": "tone_of_voice",
                       "title": null,
                       "description": null,
                       "load_mode": null,
