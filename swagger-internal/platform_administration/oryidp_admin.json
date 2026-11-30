@@ -1,0 +1,3896 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Ory login - oryidp admin API",
+    "description": "oryidp's admin API for vcita employees (support and directory tooling): register a directory for the Ory login, import its staff, apply the Kratos registry, find a tenant's Ory identities, list and end their sessions, read a tenant's Hydra client, see the current admin session, and read the audit trail of these calls.\n\n**Path:** the browser reaches the admin API at `/apigw/api/oryidp/...` on the API host.\n\n**Authentication:** an Okta session of a vcita employee, not a vcita token. The browser opens `/apigw/api/oryidp/admin/okta/login` and signs in with Okta. The session lasts at most one hour. The Okta sign-in routes (`/admin/okta/login`, `/admin/okta/callback`, `/admin/okta/logout`) are OIDC redirects and are not listed here.\n\n**Directory registration:** a registration writes the directory's Kratos registry row, its Ory provider and its Hydra client. A directory with `pending: true` cannot log in until the next Apply (`POST /apigw/api/oryidp/v3/integrations/idp_instance_applies`).\n\n**Response envelopes:** success `{ \"success\": true, \"data\": ... }`; error `{ \"success\": false, \"errors\": [{ \"field\"?, \"code\", \"message\" }] }`.\n\nThese routes are internal and are not part of the public developer API.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "Ory admin",
+      "description": "Support tooling for the Ory login, for vcita employees with an Okta session."
+    },
+    {
+      "name": "Ory directories",
+      "description": "Register a directory for the Ory login, import its staff and apply the Kratos registry, for vcita employees with an Okta session."
+    }
+  ],
+  "servers": [
+    {
+      "url": "https://api.vcita.biz",
+      "description": "API Gateway server"
+    }
+  ],
+  "paths": {
+    "/apigw/api/oryidp/v3/platform_administration/admin_sessions/current": {
+      "get": {
+        "operationId": "getOryAdminSessionCurrent",
+        "summary": "Get the current admin session",
+        "description": "[Internal use only] The oryidp admin console calls this to show who is signed in and when the session ends. It is also the default page after the Okta sign-in. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory admin"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AdminSession"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "email": "jane.doe@vcita.com",
+                    "sub": "00u1abcd2EFGH3ijk4l5",
+                    "expires_at": "2026-11-29T11:30:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "Every admin call is refused"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Okta sign-in is not configured on oryidp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unexpected",
+                      "message": "Okta sign-in is not configured"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/platform_administration/admin_audits": {
+      "get": {
+        "operationId": "listOryAdminAudits",
+        "summary": "List the audit rows of the Ory admin API",
+        "description": "[Internal use only] The oryidp admin console calls this to show who looked up or changed what. Newest first. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory admin"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "directory_uid",
+            "in": "query",
+            "required": false,
+            "description": "Only rows of this directory. Letters, digits and `_`, 1 to 16 characters (e.g., \"x1y2z3dir\").",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]{1,16}$"
+            }
+          },
+          {
+            "name": "actor_email",
+            "in": "query",
+            "required": false,
+            "description": "Only rows of this employee. Compared in lower case (e.g., \"jane.doe@vcita.com\").",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "description": "Only rows of this action. Lower-case letters, `_` and `.` (e.g., \"sessions.revoke\").",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z_.]{1,64}$"
+            }
+          },
+          {
+            "name": "created_from",
+            "in": "query",
+            "required": false,
+            "description": "Only rows written at or after this time, ISO 8601 (e.g., \"2026-11-01T00:00:00Z\").",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "created_to",
+            "in": "query",
+            "required": false,
+            "description": "Only rows written at or before this time, ISO 8601 (e.g., \"2026-11-30T00:00:00Z\").",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, from 1 (e.g., 1, 2).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "description": "Rows per page, 1 to 100 (e.g., 25, 100).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Sort order. Only `-created_at` (newest first) (e.g., \"-created_at\").",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "-created_at"
+              ],
+              "default": "-created_at"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of audit rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "admin_audits": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/AdminAudit"
+                              }
+                            },
+                            "page": {
+                              "type": "integer",
+                              "description": "The page of the answer (e.g., 1)."
+                            },
+                            "per_page": {
+                              "type": "integer",
+                              "description": "The page size of the answer (e.g., 25)."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "admin_audits": [
+                      {
+                        "uid": "k3x9q2w7m1p8z4r6",
+                        "actor_email": "jane.doe@vcita.com",
+                        "action": "sessions.revoke",
+                        "instance": "acme",
+                        "directory_uid": "x1y2z3dir",
+                        "target": "identity:0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+                        "result": "ok",
+                        "created_at": "2026-11-29T10:30:00.000Z"
+                      }
+                    ],
+                    "page": 1,
+                    "per_page": 25
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter, `page`, `per_page` or `sort` is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "per_page": {
+                    "summary": "per_page must be a whole number from 1 to 100",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "per_page",
+                          "code": "invalid",
+                          "message": "per_page must be a whole number from 1 to 100"
+                        }
+                      ]
+                    }
+                  },
+                  "created_from": {
+                    "summary": "created_from must be an ISO 8601 time",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "created_from",
+                          "code": "invalid",
+                          "message": "created_from must be an ISO 8601 time"
+                        }
+                      ]
+                    }
+                  },
+                  "sort": {
+                    "summary": "sort can only be -created_at",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "sort",
+                          "code": "invalid",
+                          "message": "sort can only be -created_at"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "Every admin call is refused"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/access_control/ory_identities": {
+      "get": {
+        "operationId": "listOryIdentities",
+        "summary": "Find the Ory identities of an email in a tenant",
+        "description": "[Internal use only] The oryidp admin console calls this so support can see who an identity is: oryidp asks the tenant's Kratos admin for the identities with this login identifier. The answer keeps only the listed fields (no credential, no token). Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory admin"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "instance",
+            "in": "query",
+            "required": true,
+            "description": "The name of the Kratos tenant: a lower-case letter, then up to 39 lower-case letters or digits (e.g., \"acme\").",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{0,39}$"
+            },
+            "example": "acme"
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": true,
+            "description": "The login identifier to look up: up to 64 characters, `@`, up to 255 characters, no spaces (e.g., \"jane@example.com\").",
+            "schema": {
+              "type": "string",
+              "pattern": "^[^\\s@]{1,64}@[^\\s@]{1,255}$"
+            },
+            "example": "jane@example.com"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, from 1 (e.g., 1).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "description": "Identities per page, 1 to 500 (e.g., 100).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The identities (an empty list when there is none).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "ory_identities": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/OryIdentity"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "ory_identities": [
+                      {
+                        "id": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+                        "state": "active",
+                        "schema_id": "staff",
+                        "email": "jane@example.com",
+                        "phone": null,
+                        "directory_uid": "x1y2z3dir",
+                        "verifiable_addresses": [
+                          {
+                            "value": "jane@example.com",
+                            "verified": true,
+                            "status": "completed"
+                          }
+                        ],
+                        "created_at": "2026-11-20T08:00:00Z",
+                        "updated_at": "2026-11-28T08:00:00Z",
+                        "tenant_host": "acme.example.com"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`instance`, `email`, `page` or `per_page` is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "instance": {
+                    "summary": "A valid instance is required",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "instance",
+                          "code": "invalid",
+                          "message": "A valid instance is required"
+                        }
+                      ]
+                    }
+                  },
+                  "email": {
+                    "summary": "A valid email is required",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "email",
+                          "code": "invalid",
+                          "message": "A valid email is required"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "Every admin call is refused"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown tenant, or the tenant's directory has no Kratos admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "Unknown Ory tenant: acme"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kratos or Hydra answered an unexpected status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unexpected",
+                      "message": "Kratos answered 500"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/access_control/ory_sessions": {
+      "get": {
+        "operationId": "listOrySessions",
+        "summary": "List the Kratos sessions of an identity",
+        "description": "[Internal use only] The oryidp admin console calls this so support can see where an identity is signed in. The answer keeps only the listed fields (no token). Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory admin"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "instance",
+            "in": "query",
+            "required": true,
+            "description": "The name of the Kratos tenant: a lower-case letter, then up to 39 lower-case letters or digits (e.g., \"acme\").",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{0,39}$"
+            },
+            "example": "acme"
+          },
+          {
+            "name": "identity_id",
+            "in": "query",
+            "required": true,
+            "description": "The Kratos identity id, lower-case UUID (e.g., \"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\").",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sessions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "ory_sessions": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/OrySession"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "ory_sessions": [
+                      {
+                        "id": "7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d",
+                        "active": true,
+                        "authenticated_at": "2026-11-29T09:00:00Z",
+                        "expires_at": "2026-12-29T09:00:00Z",
+                        "aal": "aal1",
+                        "methods": [
+                          "password"
+                        ],
+                        "devices": [
+                          {
+                            "ip_address": "203.0.113.10",
+                            "user_agent": "Mozilla/5.0",
+                            "location": "New York, US"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`instance` or `identity_id` is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "instance": {
+                    "summary": "A valid instance is required",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "instance",
+                          "code": "invalid",
+                          "message": "A valid instance is required"
+                        }
+                      ]
+                    }
+                  },
+                  "identity_id": {
+                    "summary": "A valid identity_id is required",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "identity_id",
+                          "code": "invalid",
+                          "message": "A valid identity_id is required"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "Every admin call is refused"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown tenant, the tenant has no Kratos admin, or no identity with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "unknown_tenant": {
+                    "summary": "Unknown Ory tenant: acme",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "not_found",
+                          "message": "Unknown Ory tenant: acme"
+                        }
+                      ]
+                    }
+                  },
+                  "no_identity": {
+                    "summary": "No identity with this id",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "not_found",
+                          "message": "No identity with this id"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kratos or Hydra answered an unexpected status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unexpected",
+                      "message": "Kratos answered 500"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      },
+      "delete": {
+        "operationId": "deleteOrySessions",
+        "summary": "End every session of an identity",
+        "description": "[Internal use only] The oryidp admin console calls this so support can sign a user out everywhere: oryidp ends every Kratos session of the identity and its Hydra login sessions, so the next OAuth login asks for credentials again. An identity with no session is not an error. `revoked` is the count of Kratos sessions before the call. A write that does not start on the admin API's own origin answers `403`. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory admin"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "instance",
+            "in": "query",
+            "required": true,
+            "description": "The name of the Kratos tenant: a lower-case letter, then up to 39 lower-case letters or digits (e.g., \"acme\").",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{0,39}$"
+            },
+            "example": "acme"
+          },
+          {
+            "name": "identity_id",
+            "in": "query",
+            "required": true,
+            "description": "The Kratos identity id, lower-case UUID (e.g., \"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\").",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sessions are ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "revoked": {
+                              "type": "integer",
+                              "description": "Kratos sessions that the identity had before the call (e.g., 0, 2)."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "revoked": 2
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`instance` or `identity_id` is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "instance": {
+                    "summary": "A valid instance is required",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "instance",
+                          "code": "invalid",
+                          "message": "A valid instance is required"
+                        }
+                      ]
+                    }
+                  },
+                  "identity_id": {
+                    "summary": "A valid identity_id is required",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "identity_id",
+                          "code": "invalid",
+                          "message": "A valid identity_id is required"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the write did not start on the admin API's origin, or the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "origin": {
+                    "summary": "The write did not start on the admin API's origin",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "forbidden",
+                          "message": "This write did not start on this origin"
+                        }
+                      ]
+                    }
+                  },
+                  "config": {
+                    "summary": "The admin access is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "forbidden",
+                          "message": "Every admin call is refused"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown tenant, or the tenant's directory has no Kratos admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "Unknown Ory tenant: acme"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kratos or Hydra did not end the sessions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unexpected",
+                      "message": "Kratos answered 500, Hydra answered 204"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/access_control/ory_clients/{id}": {
+      "get": {
+        "operationId": "getOryClient",
+        "summary": "Get the Hydra OAuth client of a tenant",
+        "description": "[Internal use only] The oryidp admin console calls this so support can check a directory's Hydra client (redirect URIs, grant types, auth method). The answer keeps only the listed fields (no secret, no key). Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory admin"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Hydra client id: letters, digits, `.`, `_`, `:` and `-`, 1 to 128 characters (e.g., \"authbridge-x1y2z3dir-staff\").",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            },
+            "example": "authbridge-x1y2z3dir-staff"
+          },
+          {
+            "name": "instance",
+            "in": "query",
+            "required": true,
+            "description": "The name of the Kratos tenant: a lower-case letter, then up to 39 lower-case letters or digits (e.g., \"acme\").",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{0,39}$"
+            },
+            "example": "acme"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/OryClient"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "client_id": "authbridge-x1y2z3dir-staff",
+                    "client_name": "Auth Bridge acme",
+                    "directory_host": "acme.example.com",
+                    "feature_set": null,
+                    "redirect_uris": [
+                      "https://acme.example.com/authbridge/oauth/callback"
+                    ],
+                    "post_logout_redirect_uris": [],
+                    "grant_types": [
+                      "authorization_code"
+                    ],
+                    "scope": "openid email",
+                    "skip_consent": true,
+                    "token_endpoint_auth_method": "private_key_jwt",
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "updated_at": "2026-11-28T08:00:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`instance` or `id` is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "instance": {
+                    "summary": "A valid instance is required",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "instance",
+                          "code": "invalid",
+                          "message": "A valid instance is required"
+                        }
+                      ]
+                    }
+                  },
+                  "id": {
+                    "summary": "A valid id is required",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "field": "id",
+                          "code": "invalid",
+                          "message": "A valid id is required"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "Every admin call is refused"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown tenant, the tenant has no Kratos admin, or no client with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "unknown_tenant": {
+                    "summary": "Unknown Ory tenant: acme",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "not_found",
+                          "message": "Unknown Ory tenant: acme"
+                        }
+                      ]
+                    }
+                  },
+                  "no_client": {
+                    "summary": "No client with this id",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "not_found",
+                          "message": "No client with this id"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Hydra answered an unexpected status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unexpected",
+                      "message": "Hydra answered 500"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/integrations/idp_instances": {
+      "post": {
+        "operationId": "registerOryIdpInstance",
+        "summary": "Register a directory for the Ory login",
+        "description": "[Internal use only] The oryidp admin console calls this so a vcita employee can register a directory for the Ory login. oryidp writes three steps in this order: the Kratos registry row of `kratos_tenant`, the directory's Ory provider, and its Hydra client. It reads everything that can refuse the call before the first write. The call is safe to repeat: it writes only the steps that are not in place, and `steps` says what it did. A new or changed registry row makes the directory `pending` until the next Apply. The in-cluster route `POST /v3/integrations/idp_instances` (Application token) does the same registration. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory directories"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterIdpInstanceRequest"
+              },
+              "example": {
+                "directory_uid": "6r0g3nj3yg3l22rw",
+                "directory_host": "login.acme.com",
+                "hydra_public_url": "https://hydra.example.com",
+                "hydra_admin_url": "http://hydra-admin.example.internal:4445",
+                "kratos_public_url": "https://login.acme.com",
+                "kratos_admin_url": "http://kratos-admin.example.internal:4434",
+                "kratos_tenant": "acme",
+                "logout_url": "https://login.acme.com/acme/logout",
+                "kratos_settings": {
+                  "sms": true,
+                  "google": true,
+                  "facebook": false,
+                  "registration": true
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The directory is registered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/IdpInstance"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "directory_uid": "6r0g3nj3yg3l22rw",
+                    "actor_type": "staff",
+                    "type": "ory",
+                    "directory_hosts": [
+                      "login.acme.com"
+                    ],
+                    "hydra_public_url": "https://hydra.example.com",
+                    "hydra_admin_url": "http://hydra-admin.example.internal:4445",
+                    "kratos_public_url": "https://login.acme.com",
+                    "kratos_admin_url": "http://kratos-admin.example.internal:4434",
+                    "kratos_tenant": "acme",
+                    "logout_url": "https://login.acme.com/acme/logout",
+                    "hydra_client": {
+                      "client_id": "authbridge-6r0g3nj3yg3l22rw-staff",
+                      "exists": true,
+                      "in_step": true,
+                      "redirect_uris": [
+                        "https://login.acme.com/authbridge/oauth/callback"
+                      ],
+                      "metadata": {
+                        "directory_uid": "6r0g3nj3yg3l22rw",
+                        "directory_host": "login.acme.com"
+                      }
+                    },
+                    "steps": {
+                      "kratos_registry": "written",
+                      "provider": "written",
+                      "hydra_client": "written"
+                    },
+                    "pending": true,
+                    "created_at": "2026-11-30T09:00:00.000Z",
+                    "updated_at": "2026-11-30T09:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body field is missing or not valid. The error names the field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "field": "directory_uid",
+                      "code": "invalid",
+                      "message": "directory_uid must match /^[a-z0-9]{16}$/ regular expression"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the write did not start on the admin API's origin, or the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "origin": {
+                    "summary": "The write did not start on the admin API's origin",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "forbidden",
+                          "message": "This write did not start on this origin"
+                        }
+                      ]
+                    }
+                  },
+                  "config": {
+                    "summary": "The admin access is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "forbidden",
+                          "message": "Every admin call is refused"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "vcita has no such directory.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "No directory 6r0g3nj3yg3l22rw"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The registration would take a host, tenant or Hydra client of another directory, and `force` is not true. One error per conflict: **host_taken**, **host_of_other_directory**, **idp_type**, **tenant_taken**, **client_taken**. Kratos can also refuse the registry row with **host_taken** or **tenant_taken**.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "host_taken",
+                      "message": "The provider of directory 6r0g3nj3yg3l22rw would overwrite another directory's provider (host_taken, tenant_taken); send force to overwrite"
+                    },
+                    {
+                      "code": "tenant_taken",
+                      "message": "The provider of directory 6r0g3nj3yg3l22rw would overwrite another directory's provider (host_taken, tenant_taken); send force to overwrite"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid for a registration: the host, a URL, a tenant that contradicts the Kratos admin URL, more than 10 `kratos_settings.hosts`, or Kratos refused the tenant row.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "message": "Invalid directory host: login..acme.com"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Hydra, Auth Bridge (its public keys) or kratos-mt did not answer, or a step write failed. The message names the step results. Send the call again: it writes only what is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unexpected",
+                      "message": "The hydra_client write of 6r0g3nj3yg3l22rw failed (503); send the call again, it writes only what is missing (hydra_write_failed). Steps: kratos_registry=written, provider=written, hydra_client=failed"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      },
+      "get": {
+        "operationId": "listOryIdpInstances",
+        "summary": "List the directories of the Ory login",
+        "description": "[Internal use only] The oryidp admin console calls this to list the directories that log in through Ory, sorted by `directory_uid`, with the `pending` state of each. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory directories"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, from 1 (e.g., 1, 2).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "description": "Directories per page, 1 to 500 (e.g., 100, 500).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of directories.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "idp_instances": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/IdpInstance"
+                              },
+                              "description": "The directories. No `hydra_client` and no `steps` here."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "idp_instances": [
+                      {
+                        "directory_uid": "6r0g3nj3yg3l22rw",
+                        "actor_type": "staff",
+                        "type": "ory",
+                        "directory_hosts": [
+                          "login.acme.com"
+                        ],
+                        "hydra_public_url": "https://hydra.example.com",
+                        "hydra_admin_url": "http://hydra-admin.example.internal:4445",
+                        "kratos_public_url": "https://login.acme.com",
+                        "kratos_admin_url": "http://kratos-admin.example.internal:4434",
+                        "kratos_tenant": "acme",
+                        "logout_url": "https://login.acme.com/acme/logout",
+                        "pending": true,
+                        "created_at": "2026-11-30T09:00:00.000Z",
+                        "updated_at": "2026-11-30T09:00:00.000Z"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`page` or `per_page` is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "field": "per_page",
+                      "code": "invalid",
+                      "message": "per_page must be a whole number from 1 to 500"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "Every admin call is refused"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/integrations/idp_instances/{directory_uid}": {
+      "get": {
+        "operationId": "getOryIdpInstance",
+        "summary": "Read a directory of the Ory login",
+        "description": "[Internal use only] The oryidp admin console calls this to show one directory: its Ory config, its Hydra client and its `pending` state. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory directories"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "directory_uid",
+            "in": "path",
+            "required": true,
+            "description": "The directory (e.g., \"6r0g3nj3yg3l22rw\").",
+            "schema": {
+              "type": "string"
+            },
+            "example": "6r0g3nj3yg3l22rw"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The directory.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/IdpInstance"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "directory_uid": "6r0g3nj3yg3l22rw",
+                    "actor_type": "staff",
+                    "type": "ory",
+                    "directory_hosts": [
+                      "login.acme.com"
+                    ],
+                    "hydra_public_url": "https://hydra.example.com",
+                    "hydra_admin_url": "http://hydra-admin.example.internal:4445",
+                    "kratos_public_url": "https://login.acme.com",
+                    "kratos_admin_url": "http://kratos-admin.example.internal:4434",
+                    "kratos_tenant": "acme",
+                    "logout_url": "https://login.acme.com/acme/logout",
+                    "hydra_client": {
+                      "client_id": "authbridge-6r0g3nj3yg3l22rw-staff",
+                      "exists": true,
+                      "in_step": true,
+                      "redirect_uris": [
+                        "https://login.acme.com/authbridge/oauth/callback"
+                      ],
+                      "metadata": {
+                        "directory_uid": "6r0g3nj3yg3l22rw",
+                        "directory_host": "login.acme.com"
+                      }
+                    },
+                    "pending": false,
+                    "created_at": "2026-11-30T09:00:00.000Z",
+                    "updated_at": "2026-11-30T09:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "Every admin call is refused"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The directory has no Ory provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "No Ory provider for directory: 6r0g3nj3yg3l22rw"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/integrations/idp_instances/{directory_uid}/identity_imports": {
+      "post": {
+        "operationId": "startOryIdentityImport",
+        "summary": "Start an identity import of a directory",
+        "description": "[Internal use only] The oryidp admin console calls this to create the Kratos identities of the directory's staff. The import runs in the background: the answer is the queued job, and `GET .../identity_imports/{import_uid}` reads its progress. A directory has at most one open import. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory directories"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "directory_uid",
+            "in": "path",
+            "required": true,
+            "description": "The directory (e.g., \"6r0g3nj3yg3l22rw\").",
+            "schema": {
+              "type": "string"
+            },
+            "example": "6r0g3nj3yg3l22rw"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIdentityImportRequest"
+              },
+              "example": {
+                "emails": [
+                  "owner@acme.com"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The import is queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/IdentityImport"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "4f1c2a7e-6b1d-4a43-9d55-2f0e6f2b1c11",
+                    "directory_uid": "6r0g3nj3yg3l22rw",
+                    "status": "queued",
+                    "options": {
+                      "update_existing": false,
+                      "legacy_verified": true,
+                      "link_social": true,
+                      "emails_count": 1
+                    },
+                    "counts": {
+                      "staff": 0,
+                      "created": 0,
+                      "existing": 0,
+                      "updated": 0,
+                      "mapped": 0,
+                      "conflicts": 0,
+                      "failed": 0,
+                      "phone_dropped": 0,
+                      "social_linked": 0,
+                      "social_existing": 0,
+                      "social_shared": 0,
+                      "social_invalid": 0,
+                      "social_conflicts": 0,
+                      "social_failed": 0
+                    },
+                    "error": null,
+                    "created_at": "2026-11-30T09:00:00.000Z",
+                    "started_at": null,
+                    "finished_at": null
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body field is not valid. The error names the field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "field": "emails",
+                      "code": "invalid",
+                      "message": "each value in emails must be an email"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the write did not start on the admin API's origin, or the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "origin": {
+                    "summary": "The write did not start on the admin API's origin",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "forbidden",
+                          "message": "This write did not start on this origin"
+                        }
+                      ]
+                    }
+                  },
+                  "config": {
+                    "summary": "The admin access is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "forbidden",
+                          "message": "Every admin call is refused"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "vcita has no such directory, or the directory has no Ory IDP with a Kratos admin URL.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "No directory 6r0g3nj3yg3l22rw"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An import of the directory is still queued or running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "duplicate",
+                      "message": "Import 4f1c2a7e-6b1d-4a43-9d55-2f0e6f2b1c11 of directory 6r0g3nj3yg3l22rw is still running"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The directory is the vcita directory, which is not imported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "message": "The vcita directory is not imported: Direct staff get their identity at their first login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/integrations/idp_instances/{directory_uid}/identity_imports/{import_uid}": {
+      "get": {
+        "operationId": "getOryIdentityImport",
+        "summary": "Read an identity import",
+        "description": "[Internal use only] The oryidp admin console calls this to show the progress and the result of an identity import. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory directories"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "directory_uid",
+            "in": "path",
+            "required": true,
+            "description": "The directory (e.g., \"6r0g3nj3yg3l22rw\").",
+            "schema": {
+              "type": "string"
+            },
+            "example": "6r0g3nj3yg3l22rw"
+          },
+          {
+            "name": "import_uid",
+            "in": "path",
+            "required": true,
+            "description": "The import uid (e.g., \"4f1c2a7e-6b1d-4a43-9d55-2f0e6f2b1c11\").",
+            "schema": {
+              "type": "string"
+            },
+            "example": "4f1c2a7e-6b1d-4a43-9d55-2f0e6f2b1c11"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The import.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/IdentityImport"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "4f1c2a7e-6b1d-4a43-9d55-2f0e6f2b1c11",
+                    "directory_uid": "6r0g3nj3yg3l22rw",
+                    "status": "completed",
+                    "options": {
+                      "update_existing": false,
+                      "legacy_verified": true,
+                      "link_social": true
+                    },
+                    "counts": {
+                      "staff": 1000,
+                      "created": 1000,
+                      "existing": 0,
+                      "updated": 0,
+                      "mapped": 1000,
+                      "conflicts": 0,
+                      "failed": 0,
+                      "phone_dropped": 0,
+                      "social_linked": 50,
+                      "social_existing": 0,
+                      "social_shared": 0,
+                      "social_invalid": 0,
+                      "social_conflicts": 0,
+                      "social_failed": 0
+                    },
+                    "error": null,
+                    "created_at": "2026-11-30T09:00:00.000Z",
+                    "started_at": "2026-11-30T09:00:01.000Z",
+                    "finished_at": "2026-11-30T09:04:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "Every admin call is refused"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The directory has no import with this uid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "No import 4f1c2a7e-6b1d-4a43-9d55-2f0e6f2b1c11 for directory 6r0g3nj3yg3l22rw"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/integrations/idp_instance_applies": {
+      "post": {
+        "operationId": "createOryIdpInstanceApply",
+        "summary": "Apply the Kratos registry",
+        "description": "[Internal use only] The oryidp admin console calls this after one or more registrations. kratos-mt starts a new generation, and each Kratos pod loads the changed registry rows, one pod at a time. `pending_directories` names the directories that were pending before the call. The body is not read. The job command `ory-apply-directories` does the same Apply in the cluster. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory directories"
+        ],
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "kratos-mt accepted the Apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/IdpInstanceApply"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "generation": 7,
+                    "requested_at": "2026-11-30T12:00:00.000000Z",
+                    "pending_directories": [
+                      "6r0g3nj3yg3l22rw"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the write did not start on the admin API's origin, or the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "origin": {
+                    "summary": "The write did not start on the admin API's origin",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "forbidden",
+                          "message": "This write did not start on this origin"
+                        }
+                      ]
+                    }
+                  },
+                  "config": {
+                    "summary": "The admin access is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "forbidden",
+                          "message": "Every admin call is refused"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Ory directory names a Kratos admin URL.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "No Ory directory names a Kratos admin URL"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "kratos-mt did not answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unexpected",
+                      "message": "kratos-mt did not answer the Apply (500) (kratos_unreachable)"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/integrations/idp_instance_applies/current": {
+      "get": {
+        "operationId": "getCurrentOryIdpInstanceApply",
+        "summary": "Read the Apply state",
+        "description": "[Internal use only] The oryidp admin console calls this to show the last Apply and the generation that each Kratos process runs. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory directories"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The Apply state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/IdpInstanceApplyState"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "generation": 7,
+                    "requested_at": "2026-11-30T12:00:00.000000Z",
+                    "pods": [
+                      {
+                        "pod": "kratos-1",
+                        "container": "serve",
+                        "loaded_generation": 7,
+                        "loaded_at": "2026-11-30T12:00:30.000000Z",
+                        "seen_at": "2026-11-30T12:01:00.000000Z"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "Every admin call is refused"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Ory directory names a Kratos admin URL.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "No Ory directory names a Kratos admin URL"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "kratos-mt did not answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unexpected",
+                      "message": "kratos-mt did not answer the Apply state (500) (kratos_unreachable)"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "description": "Standard v3 error envelope.",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "The request field that failed, when one field is the cause (e.g., \"staff_uid\")."
+                },
+                "code": {
+                  "type": "string",
+                  "description": "The error code (e.g., \"invalid\", \"missing\", \"forbidden\")."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "A text for logs and support, not for end users (e.g., \"Staff not found\")."
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "success",
+          "errors"
+        ]
+      },
+      "AdminSession": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "The Okta email of the employee (e.g., \"jane.doe@vcita.com\")."
+          },
+          "sub": {
+            "type": "string",
+            "description": "The Okta subject of the employee (e.g., \"00u1abcd2EFGH3ijk4l5\")."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the session ends (e.g., \"2026-11-29T11:30:00.000Z\")."
+          }
+        }
+      },
+      "OryIdentity": {
+        "type": "object",
+        "description": "A Kratos identity with only the fields that support needs. No credential and no token.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Kratos identity id (e.g., \"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\")."
+          },
+          "state": {
+            "type": "string",
+            "description": "Kratos state (e.g., \"active\", \"inactive\")."
+          },
+          "schema_id": {
+            "type": "string",
+            "description": "Kratos identity schema (e.g., \"staff\")."
+          },
+          "email": {
+            "type": "string",
+            "description": "Email trait (e.g., \"jane@example.com\")."
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Phone trait (e.g., \"+12125550100\" or null)."
+          },
+          "directory_uid": {
+            "type": "string",
+            "nullable": true,
+            "description": "Directory of the identity, from the Kratos admin metadata (e.g., \"x1y2z3dir\")."
+          },
+          "verifiable_addresses": {
+            "type": "array",
+            "description": "The identity's verifiable addresses.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "description": "The address (e.g., \"jane@example.com\")."
+                },
+                "verified": {
+                  "type": "boolean",
+                  "description": "Whether it is verified (e.g., true, false)."
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Kratos status (e.g., \"completed\", \"pending\")."
+                }
+              }
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation time (e.g., \"2026-11-20T08:00:00Z\")."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update (e.g., \"2026-11-28T08:00:00Z\")."
+          },
+          "tenant_host": {
+            "type": "string",
+            "nullable": true,
+            "description": "The first host of the tenant (e.g., \"acme.example.com\" or null)."
+          }
+        }
+      },
+      "OrySession": {
+        "type": "object",
+        "description": "A Kratos session with only the fields that support needs. No token.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Kratos session id (e.g., \"7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d\")."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether the session is active (e.g., true, false)."
+          },
+          "authenticated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Login time (e.g., \"2026-11-29T09:00:00Z\")."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of the session (e.g., \"2026-12-29T09:00:00Z\")."
+          },
+          "aal": {
+            "type": "string",
+            "description": "Authenticator assurance level (e.g., \"aal1\", \"aal2\")."
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Login methods used (e.g., [\"password\"], [\"oidc\"])."
+          },
+          "devices": {
+            "type": "array",
+            "description": "Devices of the session.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ip_address": {
+                  "type": "string",
+                  "description": "IP address (e.g., \"203.0.113.10\")."
+                },
+                "user_agent": {
+                  "type": "string",
+                  "description": "User agent (e.g., \"Mozilla/5.0\")."
+                },
+                "location": {
+                  "type": "string",
+                  "description": "Location as Kratos gives it (e.g., \"New York, US\")."
+                }
+              }
+            }
+          }
+        }
+      },
+      "OryClient": {
+        "type": "object",
+        "description": "A Hydra OAuth client with only the fields that support needs. No secret and no key.",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "description": "Client id (e.g., \"authbridge-x1y2z3dir-staff\")."
+          },
+          "client_name": {
+            "type": "string",
+            "description": "Client name (e.g., \"Auth Bridge acme\")."
+          },
+          "directory_host": {
+            "type": "string",
+            "nullable": true,
+            "description": "Directory host from the client metadata (e.g., \"acme.example.com\")."
+          },
+          "feature_set": {
+            "type": "object",
+            "nullable": true,
+            "description": "Feature set from the client metadata, when set (e.g., null)."
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Redirect URIs (e.g., [\"https://acme.example.com/authbridge/oauth/callback\"])."
+          },
+          "post_logout_redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Post-logout redirect URIs (e.g., [])."
+          },
+          "grant_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Grant types (e.g., [\"authorization_code\"])."
+          },
+          "scope": {
+            "type": "string",
+            "description": "Scopes (e.g., \"openid email\")."
+          },
+          "skip_consent": {
+            "type": "boolean",
+            "description": "Whether Hydra skips the consent screen (e.g., true)."
+          },
+          "token_endpoint_auth_method": {
+            "type": "string",
+            "description": "Token endpoint auth method (e.g., \"private_key_jwt\")."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation time (e.g., \"2026-11-20T08:00:00Z\")."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update (e.g., \"2026-11-28T08:00:00Z\")."
+          }
+        }
+      },
+      "AdminAudit": {
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string",
+            "description": "Row uid (e.g., \"k3x9q2w7m1p8z4r6\")."
+          },
+          "actor_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The employee's Okta email; null on a refused call (e.g., \"jane.doe@vcita.com\" or null)."
+          },
+          "action": {
+            "type": "string",
+            "description": "What was called. **identities.find**, **sessions.list**, **sessions.revoke**, **clients.get**, **admin_audits.list**, **idp_instances.register**, **idp_instances.list**, **idp_instances.get**, **identity_imports.start**, **identity_imports.get**, **idp_instances.apply**, **idp_instance_applies.get**: the admin routes. **refused**: a refused call (e.g., \"sessions.revoke\", \"idp_instances.register\")."
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true,
+            "description": "The Kratos tenant of the call (e.g., \"acme\" or null)."
+          },
+          "directory_uid": {
+            "type": "string",
+            "nullable": true,
+            "description": "The directory of the tenant (e.g., \"x1y2z3dir\" or null)."
+          },
+          "target": {
+            "type": "string",
+            "description": "What the call acted on, at most 255 characters (e.g., \"identity:0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\", \"email-sha256:3a7bd3e2360a3d29\", \"directory:6r0g3nj3yg3l22rw\", \"DELETE /api/oryidp/v3/access_control/ory_sessions\")."
+          },
+          "result": {
+            "type": "string",
+            "description": "**started**: the work has not ended (or the result write failed). **ok**: done. Else the error status as text (e.g., \"ok\", \"404\", \"401\")."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the row was written (e.g., \"2026-11-29T10:30:00.000Z\")."
+          }
+        }
+      },
+      "RegisterSteps": {
+        "type": "object",
+        "description": "The result of each registration step. **written**: this call wrote it. **unchanged**: it was in place. **skipped**: no Kratos tenant was named. A `201` answer holds only these three values. **failed** and **not_run** appear only in the message of a `502` answer.",
+        "properties": {
+          "kratos_registry": {
+            "type": "string",
+            "enum": [
+              "written",
+              "unchanged",
+              "skipped",
+              "failed",
+              "not_run"
+            ],
+            "description": "The Kratos registry row of `kratos_tenant` (e.g., \"written\", \"skipped\")."
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "written",
+              "unchanged",
+              "skipped",
+              "failed",
+              "not_run"
+            ],
+            "description": "The Ory oidc provider and IDP config of the directory (e.g., \"written\", \"unchanged\")."
+          },
+          "hydra_client": {
+            "type": "string",
+            "enum": [
+              "written",
+              "unchanged",
+              "skipped",
+              "failed",
+              "not_run"
+            ],
+            "description": "The Hydra OAuth client of the directory (e.g., \"written\", \"unchanged\")."
+          }
+        },
+        "required": [
+          "kratos_registry",
+          "provider",
+          "hydra_client"
+        ]
+      },
+      "HydraClientState": {
+        "type": "object",
+        "description": "The Hydra client of the directory, never its secret. When Hydra does not answer, only `client_id` and `error` are set.",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "description": "The client id, `authbridge-<directory_uid>-staff` (e.g., \"authbridge-6r0g3nj3yg3l22rw-staff\")."
+          },
+          "exists": {
+            "type": "boolean",
+            "description": "Whether Hydra has the client (e.g., true, false)."
+          },
+          "in_step": {
+            "type": "boolean",
+            "description": "Whether the client metadata and redirect URI match the directory and its host (e.g., true, false)."
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The redirect URIs of the client (e.g., [\"https://login.acme.com/authbridge/oauth/callback\"])."
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The client metadata (e.g., {\"directory_uid\": \"6r0g3nj3yg3l22rw\", \"directory_host\": \"login.acme.com\"})."
+          },
+          "error": {
+            "type": "string",
+            "description": "Set only when Hydra did not answer (e.g., \"hydra_unreachable\")."
+          }
+        }
+      },
+      "IdpInstance": {
+        "type": "object",
+        "description": "A directory that logs in through Ory: its Ory IDP config and hosts.",
+        "properties": {
+          "directory_uid": {
+            "type": "string",
+            "description": "The directory (e.g., \"6r0g3nj3yg3l22rw\").",
+            "readOnly": true
+          },
+          "actor_type": {
+            "type": "string",
+            "description": "Always staff (e.g., \"staff\").",
+            "readOnly": true
+          },
+          "type": {
+            "type": "string",
+            "description": "Always ory (e.g., \"ory\").",
+            "readOnly": true
+          },
+          "directory_hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Hosts with an Ory oidc provider of the directory, one after a registration (e.g., [\"login.acme.com\"]).",
+            "readOnly": true
+          },
+          "hydra_public_url": {
+            "type": "string",
+            "description": "Hydra public URL (e.g., \"https://hydra.example.com\").",
+            "readOnly": true
+          },
+          "hydra_admin_url": {
+            "type": "string",
+            "description": "Hydra admin URL (e.g., \"http://hydra-admin.example.internal:4445\").",
+            "readOnly": true
+          },
+          "kratos_public_url": {
+            "type": "string",
+            "description": "Kratos public URL (e.g., \"https://login.acme.com\").",
+            "readOnly": true
+          },
+          "kratos_admin_url": {
+            "type": "string",
+            "description": "Kratos admin URL (e.g., \"http://kratos-admin.example.internal:4434\").",
+            "readOnly": true
+          },
+          "kratos_tenant": {
+            "type": "string",
+            "nullable": true,
+            "description": "The tenant name in the Kratos registry (e.g., \"acme\" or null).",
+            "readOnly": true
+          },
+          "logout_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "The login UI logout page (e.g., \"https://login.acme.com/acme/logout\" or null).",
+            "readOnly": true
+          },
+          "hydra_client": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HydraClientState"
+              }
+            ],
+            "description": "Registration and single read only: the Hydra client of the directory.",
+            "readOnly": true
+          },
+          "steps": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RegisterSteps"
+              }
+            ],
+            "description": "Registration only: the result of each step.",
+            "readOnly": true
+          },
+          "pending": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "The Kratos registry row of the directory changed after the last Apply, so the directory cannot log in until the next Apply. false: no change, or no registry row. null: kratos-mt did not answer (e.g., true, false, null).",
+            "readOnly": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the IDP config was created (e.g., \"2026-11-30T09:00:00.000Z\").",
+            "readOnly": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update of the IDP config (e.g., \"2026-11-30T09:00:00.000Z\").",
+            "readOnly": true
+          }
+        }
+      },
+      "RegisterIdpInstanceRequest": {
+        "type": "object",
+        "properties": {
+          "directory_uid": {
+            "type": "string",
+            "pattern": "^[a-z0-9]{16}$",
+            "description": "The directory that logs in through Ory, 16 lower-case letters or digits (e.g., \"6r0g3nj3yg3l22rw\")."
+          },
+          "directory_host": {
+            "type": "string",
+            "maxLength": 253,
+            "description": "The directory's login host. It serves /authbridge and the Kratos tenant (e.g., \"login.acme.com\")."
+          },
+          "hydra_public_url": {
+            "type": "string",
+            "description": "Hydra public URL, https (e.g., \"https://hydra.example.com\")."
+          },
+          "hydra_admin_url": {
+            "type": "string",
+            "description": "Hydra admin URL, http or https (e.g., \"http://hydra-admin.example.internal:4445\")."
+          },
+          "kratos_public_url": {
+            "type": "string",
+            "description": "Kratos public URL, https (e.g., \"https://login.acme.com\")."
+          },
+          "kratos_admin_url": {
+            "type": "string",
+            "description": "Kratos admin URL, http or https (e.g., \"http://kratos-admin.example.internal:4434\")."
+          },
+          "kratos_tenant": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*$",
+            "description": "The tenant name in the Kratos registry. Without it, the registry step is skipped (e.g., \"acme\")."
+          },
+          "logout_url": {
+            "type": "string",
+            "description": "The login UI logout page on the directory host, https (e.g., \"https://login.acme.com/acme/logout\")."
+          },
+          "force": {
+            "type": "boolean",
+            "default": false,
+            "description": "Overwrite a host, tenant or Hydra client that belongs to another directory's provider (e.g., false)."
+          },
+          "kratos_settings": {
+            "type": "object",
+            "description": "Kratos tenant settings, written to the Kratos registry row of `kratos_tenant` (e.g., {\"sms\": true, \"google\": true, \"facebook\": false, \"registration\": true}).",
+            "properties": {
+              "sms": {
+                "type": "boolean",
+                "default": true,
+                "description": "SMS login codes (e.g., true)."
+              },
+              "google": {
+                "type": "boolean",
+                "default": true,
+                "description": "Google button (e.g., true)."
+              },
+              "facebook": {
+                "type": "boolean",
+                "default": false,
+                "description": "Facebook button (e.g., false)."
+              },
+              "registration": {
+                "type": "boolean",
+                "default": true,
+                "description": "Signup (e.g., true)."
+              },
+              "hosts": {
+                "type": "array",
+                "maxItems": 10,
+                "items": {
+                  "type": "string"
+                },
+                "description": "More login hosts of the tenant besides `directory_host` (e.g., [\"www.acme.com\"])."
+              }
+            }
+          }
+        },
+        "required": [
+          "directory_uid",
+          "directory_host",
+          "hydra_public_url",
+          "hydra_admin_url",
+          "kratos_public_url",
+          "kratos_admin_url"
+        ]
+      },
+      "CreateIdentityImportRequest": {
+        "type": "object",
+        "properties": {
+          "emails": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "string",
+              "format": "email"
+            },
+            "description": "Import only these staff emails. Default: every active staff of the directory. The import keeps only their number, `options.emails_count` (e.g., [\"owner@acme.com\"])."
+          },
+          "update_existing": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also set the phone, the name and the verified email on identities that exist (e.g., false)."
+          },
+          "legacy_verified": {
+            "type": "boolean",
+            "default": true,
+            "description": "Import every email as verified. false: only emails that vcita validated (e.g., true)."
+          },
+          "link_social": {
+            "type": "boolean",
+            "default": true,
+            "description": "Link the Google and Facebook accounts of today's social login (e.g., true)."
+          }
+        }
+      },
+      "IdentityImport": {
+        "type": "object",
+        "description": "An identity import job of a directory. It runs in the background.",
+        "properties": {
+          "uid": {
+            "type": "string",
+            "description": "Import uid (e.g., \"4f1c2a7e-6b1d-4a43-9d55-2f0e6f2b1c11\").",
+            "readOnly": true
+          },
+          "directory_uid": {
+            "type": "string",
+            "description": "The directory (e.g., \"6r0g3nj3yg3l22rw\").",
+            "readOnly": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "interrupted"
+            ],
+            "description": "interrupted: the pod that ran it stopped. Start a new import, it is safe to repeat (e.g., \"queued\", \"completed\").",
+            "readOnly": true
+          },
+          "options": {
+            "type": "object",
+            "description": "The options of the import. The filter emails are not kept, only their number (e.g., {\"update_existing\": false, \"legacy_verified\": true, \"link_social\": true, \"emails_count\": 2}).",
+            "properties": {
+              "update_existing": {
+                "type": "boolean"
+              },
+              "legacy_verified": {
+                "type": "boolean"
+              },
+              "link_social": {
+                "type": "boolean"
+              },
+              "emails_count": {
+                "type": "integer",
+                "description": "Set only when the request named emails (e.g., 2)."
+              }
+            },
+            "readOnly": true
+          },
+          "counts": {
+            "type": "object",
+            "description": "Progress and result counts. `phone_dropped`: created or updated without the phone, because another identity of the tenant has the number (e.g., {\"staff\": 1000, \"created\": 1000}).",
+            "properties": {
+              "staff": {
+                "type": "integer"
+              },
+              "created": {
+                "type": "integer"
+              },
+              "existing": {
+                "type": "integer"
+              },
+              "updated": {
+                "type": "integer"
+              },
+              "mapped": {
+                "type": "integer"
+              },
+              "conflicts": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "integer"
+              },
+              "phone_dropped": {
+                "type": "integer"
+              },
+              "social_linked": {
+                "type": "integer"
+              },
+              "social_existing": {
+                "type": "integer"
+              },
+              "social_shared": {
+                "type": "integer"
+              },
+              "social_invalid": {
+                "type": "integer"
+              },
+              "social_conflicts": {
+                "type": "integer"
+              },
+              "social_failed": {
+                "type": "integer"
+              }
+            },
+            "readOnly": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the import failed, at most 255 characters (e.g., \"502\" or null).",
+            "readOnly": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the import was queued (e.g., \"2026-11-30T09:00:00.000Z\").",
+            "readOnly": true
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it started to run (e.g., \"2026-11-30T09:00:01.000Z\" or null).",
+            "readOnly": true
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it ended (e.g., \"2026-11-30T09:04:00.000Z\" or null).",
+            "readOnly": true
+          }
+        }
+      },
+      "IdpInstanceApply": {
+        "type": "object",
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "description": "The new Apply generation of the Kratos registry (e.g., 7).",
+            "readOnly": true
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When kratos-mt saved the Apply (e.g., \"2026-11-30T12:00:00.000000Z\").",
+            "readOnly": true
+          },
+          "pending_directories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The directories that were pending before the call, sorted (e.g., [\"6r0g3nj3yg3l22rw\"]).",
+            "readOnly": true
+          }
+        }
+      },
+      "IdpInstanceApplyState": {
+        "type": "object",
+        "description": "The Apply state that kratos-mt answers. oryidp passes it as is.",
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "description": "The last requested Apply generation (e.g., 7).",
+            "readOnly": true
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the last Apply was requested (e.g., \"2026-11-30T12:00:00.000000Z\" or null).",
+            "readOnly": true
+          },
+          "pods": {
+            "type": "array",
+            "description": "One row per Kratos process.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pod": {
+                  "type": "string",
+                  "description": "Pod name (e.g., \"kratos-1\")."
+                },
+                "container": {
+                  "type": "string",
+                  "enum": [
+                    "serve",
+                    "courier"
+                  ],
+                  "description": "The process (e.g., \"serve\", \"courier\")."
+                },
+                "loaded_generation": {
+                  "type": "integer",
+                  "description": "The generation that the process runs (e.g., 7)."
+                },
+                "loaded_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When the process first ran this generation (e.g., \"2026-11-30T12:00:30.000000Z\")."
+                },
+                "seen_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Last sign of life of the process (e.g., \"2026-11-30T12:01:00.000000Z\")."
+                }
+              }
+            },
+            "readOnly": true
+          }
+        }
+      }
+    }
+  }
+}
