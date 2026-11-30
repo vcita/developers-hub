@@ -11,12 +11,13 @@ The AIRecommendation entity.
 | business_uid | The unique identifier (UID) of the business that owns this recommendation. Automatically set based on the authenticated token. | string |  |
 | created_at | The timestamp when the recommendation was created, in ISO 8601 format. | string |  |
 | updated_at | The timestamp when the recommendation was last updated, in ISO 8601 format. | string |  |
-| category | Recommendation category set by the producer for interface use: 'needs_attention' (time-sensitive and requires the user's attention) or 'opportunity' (growth-focused value opportunity that does not require immediate action). | string (enum: `needs_attention`, `opportunity`) |  |
+| category | Recommendation category set by the producer for interface use: 'needs_attention' (time-sensitive and requires the user's attention), 'opportunity' (growth-focused value opportunity that does not require immediate action), or 'fyi' (informational only, no action required). | string (enum: `needs_attention`, `opportunity`, `fyi`) |  |
 | priority | Relative ordering priority within the same category: 'high' (higher priority, surfaced first) or 'standard' (default priority). | string (enum: `high`, `standard`) |  |
 | execution_policy | Indicates whether this recommendation is auto-executed by an agent or requires human review: 'auto_execute' (may be executed automatically by the system or an authorized agent) or 'requires_human_approval' (must be reviewed and approved by a human before execution). | string (enum: `auto_execute`, `requires_human_approval`) |  |
 | tags | Optional user-facing tags that label the item's urgency, value, or context (for example: 'Hot lead', 'New', 'High value', 'Urgent', 'At risk', 'Follow up'). | array of strings |  |
 | due_at | Optional due or target time, in ISO 8601 format. | string |  |
 | expired_at | Optional expiry time used for dismissing or clearing the recommendation, in ISO 8601 format. | string |  |
+| read | Whether the calling staff member has read this recommendation. Each staff member who can see the recommendation has their own read state. A new recommendation is unread ('false') for every staff member. It does not change 'status'. | boolean |  |
 | actions | A list of recommended actions related to this entity. | array of ref to AIRecommendedAction.jsons | Yes |
 | display | Contains display-related information for the recommendation. | object | Yes |
 | context | The context in which the recommendation was generated. | object | Yes |
@@ -50,6 +51,7 @@ The AIRecommendation entity.
 | --- | --- | --- | --- |
 | state | Lifecycle state of the recommendation: 'active' (available and not yet completed), 'completed' (executed successfully or otherwise resolved), 'dismissed' (explicitly dismissed without resolving the underlying need), 'approved' (approved by the user but not yet at a terminal outcome), or 'snoozed' (deferred to a later time or trigger condition). | string (enum: `active`, `completed`, `dismissed`, `approved`, `snoozed`) |  |
 | state_source_type | Source of the current status: 'user' (change via Pulse UI) or 'system' (change by the originating service or agent). | string (enum: `user`, `system`) |  |
+| state_source_channel | How the recommendation was completed or dismissed: 'status_button' (the user pressed Mark as done or Dismiss), 'cta' (the user pressed the action button and the action ran), 'prefilled_editor' (the user inserted the suggested reply into the message composer and sent it), 'bizai_chat' (closed through the BizAI chat), 'client_agent' (closed by the Client Agent), 'system_cleanup' (closed by a platform process, for example a matter reassignment), or 'ai_receptionist' (the owner applied or dismissed the related AI receptionist learning). Set when the recommendation is first completed or dismissed, and not changed afterwards. Null while the recommendation is open, and for recommendations closed before this field existed. | string,null (enum: `status_button`, `cta`, `prefilled_editor`, `bizai_chat`, `client_agent`, `system_cleanup`, `ai_receptionist`, `null`) |  |
 | dismissed | Indicates whether the recommendation has been dismissed. | boolean |  |
 | dismissed_source_type | The source that dismissed the recommendation. Null when the recommendation has not been dismissed. | string,null (enum: `user`, `system`, `null`) |  |
 
@@ -71,6 +73,7 @@ JSON
     "Hot lead"
   ],
   "due_at": "2026-06-08T09:00:00Z",
+  "read": false,
   "actions": [
     {
       "uid": "act-456",
