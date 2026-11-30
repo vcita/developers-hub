@@ -302,7 +302,7 @@
           "AI Recommendations"
         ],
         "summary": "Bulk Update AIRecommendations",
-        "description": "## Overview\nSet 'read' on up to 100 AIRecommendations in one request. Each 'uid' can appear only once. The update supports partial success: a recommendation that does not exist, or that the requesting staff member cannot access, fails with 'not_found', and the others are still updated.\n\nAvailable for **Staff tokens**",
+        "description": "## Overview\nUpdate 'read', 'status' or 'target' on up to 100 AIRecommendations in one request. Each item uses the same rules as `PUT /v3/ai/ai_recommendations/{uid}`. Each 'uid' can appear only once. The update supports partial success: a recommendation that does not exist, or that the requesting staff member cannot access, fails with 'not_found', and the others are still updated.\n\nA 'target' change returns when the new owner is saved. The new owner is added as a collaborator on the matter, and gets the notification, a few seconds later.\n\nAvailable for **Staff tokens**",
         "security": [
           {
             "Bearer": []
@@ -323,7 +323,17 @@
                   },
                   {
                     "uid": "9c1d7e52-0a3f-4b8e-9d61-2f5a8c7b4e10",
-                    "read": true
+                    "status": {
+                      "state": "dismissed",
+                      "state_source_type": "user",
+                      "state_source_channel": "bulk_action"
+                    }
+                  },
+                  {
+                    "uid": "3f7a2c91-6b4d-4e8a-a1c5-7d9e0b2f6a34",
+                    "target": {
+                      "target_actor_uid": "staff_8f2k1m"
+                    }
                   }
                 ]
               }
@@ -620,7 +630,7 @@
           "AI Recommendations"
         ],
         "summary": "Update an AIRecommendation",
-        "description": "## Overview\nUpdate an existing AIRecommendation by UID.\n\nSend 'status', 'read', or both. To set 'read' on many recommendations in one request, use `PUT /v3/ai/ai_recommendations/bulk`.\n\n**Available for Staff tokens**",
+        "description": "## Overview\nUpdate an existing AIRecommendation by UID.\n\nSend 'status', 'read', or both. To update many recommendations in one request, use `PUT /v3/ai/ai_recommendations/bulk`.\n\n**Available for Staff tokens**",
         "security": [
           {
             "Bearer": []
@@ -818,9 +828,10 @@
                   "bizai_chat",
                   "client_agent",
                   "system_cleanup",
-                  "ai_receptionist"
+                  "ai_receptionist",
+                  "bulk_action"
                 ],
-                "description": "How the recommendation was completed or dismissed: 'status_button' (the user pressed Mark as done or Dismiss), 'cta' (the user pressed the action button and the action ran), 'prefilled_editor' (the user inserted the suggested reply into the message composer and sent it), 'bizai_chat' (closed through the BizAI chat), 'client_agent' (closed by the Client Agent), 'system_cleanup' (closed by a platform process, for example a matter reassignment), or 'ai_receptionist' (the owner applied or dismissed the related AI receptionist learning). Set when the recommendation is first completed or dismissed, and not changed afterwards. Null while the recommendation is open, and for recommendations closed before this field existed."
+                "description": "How the recommendation was completed or dismissed: 'status_button' (the user pressed Mark as done or Dismiss), 'cta' (the user pressed the action button and the action ran), 'prefilled_editor' (the user inserted the suggested reply into the message composer and sent it), 'bizai_chat' (closed through the BizAI chat), 'client_agent' (closed by the Client Agent), 'system_cleanup' (closed by a platform process, for example a matter reassignment), 'ai_receptionist' (the owner applied or dismissed the related AI receptionist learning), or 'bulk_action' (the user completed or dismissed several recommendations in one bulk action in Pulse). Set when the recommendation is first completed or dismissed, and not changed afterwards. Null while the recommendation is open, and for recommendations closed before this field existed."
               },
               "dismissed": {
                 "type": "boolean",
@@ -881,9 +892,10 @@
                   "bizai_chat",
                   "client_agent",
                   "system_cleanup",
-                  "ai_receptionist"
+                  "ai_receptionist",
+                  "bulk_action"
                 ],
-                "description": "How the recommendation was completed or dismissed: 'status_button' (the user pressed Mark as done or Dismiss), 'cta' (the user pressed the action button and the action ran), 'prefilled_editor' (the user inserted the suggested reply into the message composer and sent it), 'bizai_chat' (closed through the BizAI chat), 'client_agent' (closed by the Client Agent), 'system_cleanup' (closed by a platform process, for example a matter reassignment), or 'ai_receptionist' (the owner applied or dismissed the related AI receptionist learning). Set when the recommendation is first completed or dismissed, and not changed afterwards. Null while the recommendation is open, and for recommendations closed before this field existed."
+                "description": "How the recommendation was completed or dismissed: 'status_button' (the user pressed Mark as done or Dismiss), 'cta' (the user pressed the action button and the action ran), 'prefilled_editor' (the user inserted the suggested reply into the message composer and sent it), 'bizai_chat' (closed through the BizAI chat), 'client_agent' (closed by the Client Agent), 'system_cleanup' (closed by a platform process, for example a matter reassignment), 'ai_receptionist' (the owner applied or dismissed the related AI receptionist learning), or 'bulk_action' (the user completed or dismissed several recommendations in one bulk action in Pulse). Set when the recommendation is first completed or dismissed, and not changed afterwards. Null while the recommendation is open, and for recommendations closed before this field existed."
               },
               "dismissed": {
                 "type": "boolean",
@@ -928,7 +940,7 @@
         "properties": {
           "airecommendations": {
             "type": "array",
-            "description": "The recommendations to update, one item per recommendation (max 100). Each 'uid' can appear only once.",
+            "description": "The recommendations to update, one item per recommendation (max 100). Each item has a 'uid' and at least one of 'read', 'status' or 'target'. Each 'uid' can appear only once.",
             "minItems": 1,
             "maxItems": 100,
             "items": {
@@ -941,12 +953,64 @@
                 "read": {
                   "type": "boolean",
                   "description": "Set to 'true' to mark the recommendation as read for the calling staff member, or to 'false' to mark it as unread. The read state of other staff members does not change. Must be an explicit boolean. Null is not allowed."
+                },
+                "status": {
+                  "type": "object",
+                  "description": "The new status. Same fields and rules as 'status' in `PUT /v3/ai/ai_recommendations/{uid}`.",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "completed",
+                        "dismissed",
+                        "approved",
+                        "snoozed"
+                      ],
+                      "description": "Lifecycle state of the recommendation (e.g., \"completed\", \"dismissed\")."
+                    },
+                    "state_source_type": {
+                      "type": "string",
+                      "enum": [
+                        "user",
+                        "system"
+                      ],
+                      "description": "Source of the status change (e.g., \"user\")."
+                    },
+                    "state_source_channel": {
+                      "type": "string",
+                      "enum": [
+                        "status_button",
+                        "cta",
+                        "prefilled_editor",
+                        "bizai_chat",
+                        "client_agent",
+                        "system_cleanup",
+                        "ai_receptionist",
+                        "bulk_action"
+                      ],
+                      "description": "How the recommendation was completed or dismissed (e.g., \"bulk_action\")."
+                    }
+                  }
+                },
+                "target": {
+                  "type": "object",
+                  "description": "Reassigns the recommendation to another staff member of the same business. Same rules as 'target' in `PUT /v3/ai/ai_recommendations/{uid}`.",
+                  "properties": {
+                    "target_actor_uid": {
+                      "type": "string",
+                      "description": "The uid of the new owner staff member (e.g., \"staff_8f2k1m\")."
+                    }
+                  },
+                  "required": [
+                    "target_actor_uid"
+                  ]
                 }
               },
               "additionalProperties": false,
+              "minProperties": 2,
               "required": [
-                "uid",
-                "read"
+                "uid"
               ]
             }
           }
