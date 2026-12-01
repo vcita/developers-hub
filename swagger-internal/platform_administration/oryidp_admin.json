@@ -1086,7 +1086,7 @@
       "delete": {
         "operationId": "deleteOrySessions",
         "summary": "End every session of an identity",
-        "description": "[Internal use only] The oryidp admin console calls this so support can sign a user out everywhere: oryidp ends every Kratos session of the identity and its Hydra login sessions, so the next OAuth login asks for credentials again. An identity with no session is not an error. `revoked` is the count of Kratos sessions before the call. A write that does not start on the admin API's own origin answers `403`. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "description": "[Internal use only] The oryidp admin console calls this so support can sign a user out everywhere: oryidp ends every Kratos session of the identity, then its Hydra login sessions and its Hydra consent sessions, so the next OAuth login asks for credentials again. When oryidp has no Hydra admin address for the directory, only the Kratos sessions end. An identity with no session, or one that Kratos does not know, is not an error. `revoked` is the count of Kratos sessions before the call (0 when Kratos does not know the identity). A write that does not start on the admin API's own origin answers `403`. Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
         "tags": [
           "Ory admin"
         ],
@@ -1250,14 +1250,31 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 },
-                "example": {
-                  "success": false,
-                  "errors": [
-                    {
-                      "code": "not_found",
-                      "message": "Unknown Ory tenant: acme"
+                "examples": {
+                  "unknown_tenant": {
+                    "summary": "Unknown tenant",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "not_found",
+                          "message": "Unknown Ory tenant: acme"
+                        }
+                      ]
                     }
-                  ]
+                  },
+                  "no_kratos_admin": {
+                    "summary": "The tenant's directory has no Kratos admin",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "not_found",
+                          "message": "Tenant acme has no Kratos admin (not_ory)"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -1282,20 +1299,37 @@
             }
           },
           "502": {
-            "description": "Kratos or Hydra did not end the sessions.",
+            "description": "Kratos did not list the sessions, or Kratos or Hydra did not end them. The message names the status.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 },
-                "example": {
-                  "success": false,
-                  "errors": [
-                    {
-                      "code": "unexpected",
-                      "message": "Kratos answered 500, Hydra answered 204"
+                "examples": {
+                  "list": {
+                    "summary": "Kratos did not list the sessions",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Kratos answered 500"
+                        }
+                      ]
                     }
-                  ]
+                  },
+                  "end": {
+                    "summary": "Kratos or Hydra did not end the sessions",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Ending the sessions failed: 500"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }

@@ -239,8 +239,8 @@
         "/v3/integrations/idp_user_invitations": {
             "post": {
                 "operationId": "createIdpUserInvitation",
-                "summary": "Send an Ory invite, activation or confirmation link to a staff",
-                "description": "[Internal use only] core calls this through APIGW, with the Directory token of the staff's directory, to send or resend the Ory staff invite, and the activation and confirmation emails. core keeps no mapping uid after the staff is created, so it names the staff by `actor_uid`. Auth Bridge finds the staff's IDP actor mapping in the token's directory and runs the directory's `invite_idp_user` action. For an Ory directory the action asks oryidp, which makes the Kratos recovery link (valid 72 hours) and asks core to queue the email. oryidp allows at most 5 emails per staff per hour, all kinds together. Auth Bridge passes an oryidp 4xx through with the same status; a 5xx or no answer becomes `502`. Auth Bridge stops the call after 15 seconds (`408`). Available for **Directory tokens**.",
+                "summary": "Send an Ory invite, activation, confirmation or reset link to a staff",
+                "description": "[Internal use only] core calls this through APIGW, with the Directory token of the staff's directory, to send or resend the Ory staff invite, and the activation, confirmation and reset password emails. With the confirmation email, `return_query` gives the query keys of the page that the link returns to (`/my/account_activation/email_validation`). core keeps no mapping uid after the staff is created, so it names the staff by `actor_uid`. Auth Bridge finds the staff's IDP actor mapping in the token's directory and runs the directory's `invite_idp_user` action. For an Ory directory the action asks oryidp, which makes the Kratos recovery link (valid 72 hours) and asks core to queue the email. oryidp allows at most 5 emails per staff per hour, all kinds together. Auth Bridge passes an oryidp 4xx through with the same status; a 5xx or no answer becomes `502`. Auth Bridge stops the call after 15 seconds (`408`). Available for **Directory tokens**.",
                 "tags": [
                     "Invitations"
                 ],
@@ -251,10 +251,27 @@
                             "schema": {
                                 "$ref": "#/components/schemas/IdpUserInvitationRequest"
                             },
-                            "example": {
-                                "actor_type": "staff",
-                                "actor_uid": "33r1qzfqywlohsht",
-                                "email": "activation"
+                            "examples": {
+                                "activation": {
+                                    "summary": "The activation email",
+                                    "value": {
+                                        "actor_type": "staff",
+                                        "actor_uid": "33r1qzfqywlohsht",
+                                        "email": "activation"
+                                    }
+                                },
+                                "confirmation": {
+                                    "summary": "The confirmation email, with the query of its return page",
+                                    "value": {
+                                        "actor_type": "staff",
+                                        "actor_uid": "33r1qzfqywlohsht",
+                                        "email": "confirmation",
+                                        "return_query": {
+                                            "email": "amFuZUBleGFtcGxlLmNvbQ==",
+                                            "o": "m"
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -288,20 +305,61 @@
                         }
                     },
                     "400": {
-                        "description": "The body is not valid: `actor_type` is not `staff`, `actor_uid` is empty, or `email` is not one of the values.",
+                        "description": "The body is not valid: `actor_type` is not `staff`, `actor_uid` is empty, `email` is not one of the values, or `return_query` breaks its rules (not an object, an email other than `confirmation`, a key other than `email` and `o`, a value that is not a string, or an `o` longer than 32 characters).",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponse"
                                 },
-                                "example": {
-                                    "success": false,
-                                    "errors": [
-                                        {
-                                            "code": "bad_request",
-                                            "message": "email must be one of the following values: invite, activation, confirmation"
+                                "examples": {
+                                    "email": {
+                                        "summary": "An unknown email",
+                                        "value": {
+                                            "success": false,
+                                            "errors": [
+                                                {
+                                                    "code": "bad_request",
+                                                    "message": "email must be one of the following values: invite, activation, confirmation, reset"
+                                                }
+                                            ]
                                         }
-                                    ]
+                                    },
+                                    "return_query_email": {
+                                        "summary": "return_query with an email other than confirmation",
+                                        "value": {
+                                            "success": false,
+                                            "errors": [
+                                                {
+                                                    "code": "bad_request",
+                                                    "message": "return_query is allowed only with the email confirmation"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "return_query_key": {
+                                        "summary": "return_query with an unknown key",
+                                        "value": {
+                                            "success": false,
+                                            "errors": [
+                                                {
+                                                    "code": "bad_request",
+                                                    "message": "return_query accepts only the keys email and o"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "return_query_o": {
+                                        "summary": "An o longer than 32 characters",
+                                        "value": {
+                                            "success": false,
+                                            "errors": [
+                                                {
+                                                    "code": "bad_request",
+                                                    "message": "return_query.o must be at most 32 characters"
+                                                }
+                                            ]
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -512,10 +570,27 @@
                         "enum": [
                             "invite",
                             "activation",
-                            "confirmation"
+                            "confirmation",
+                            "reset"
                         ],
                         "default": "invite",
-                        "description": "The email that carries the link. **invite**: the staff invite email (the default when absent). **activation**: the account activation email. **confirmation**: the email confirmation email (e.g., \"invite\", \"activation\")."
+                        "description": "The email that carries the link. **invite**: the staff invite email (the default when absent). **activation**: the account activation email. **confirmation**: the email confirmation email. **reset**: the reset password email; after the new password the staff lands where a login lands (e.g., \"invite\", \"reset\")."
+                    },
+                    "return_query": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Query keys for the page that the confirmation link returns to. Only with the email `confirmation`. Only the keys `email` and `o`, each a string (e.g., {\"email\": \"amFuZUBleGFtcGxlLmNvbQ==\", \"o\": \"m\"}).",
+                        "properties": {
+                            "email": {
+                                "type": "string",
+                                "description": "Base64 of the email address (e.g., \"amFuZUBleGFtcGxlLmNvbQ==\")."
+                            },
+                            "o": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "description": "At most 32 characters (e.g., \"m\")."
+                            }
+                        }
                     }
                 }
             },
