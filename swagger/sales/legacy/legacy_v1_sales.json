@@ -293,7 +293,7 @@
             "schema": {
               "properties": {
                 "amount": {
-                  "description": "amount",
+                  "description": "Payment amount in whole currency units, not cents (e.g., 114, 266.5)",
                   "type": "number"
                 },
                 "client_id": {
@@ -330,6 +330,11 @@
                   "description": "Enable online refund. Default is disabled",
                   "type": "boolean"
                 },
+                "matter_id": {
+                  "description": "UID of the matter the payment belongs to. Required when payment_subject_type is 'Deposit': it must be the matter the deposit is on, otherwise the request fails with 'Unauthorized' (e.g., \"t9woe950edaj047u\")",
+                  "type": "string",
+                  "x-reference-to": "clients.matter"
+                },
                 "other_payment_method": {
                   "description": "Max 24 chars",
                   "type": "string"
@@ -355,12 +360,22 @@
                   ]
                 },
                 "payment_subject_id": {
-                  "description": "The ID of the entity for which the payment has been made",
+                  "description": "The UID of the entity for which the payment has been made. For a deposit, the deposit's UID (from POST /business/payments/v1/deposits), not the estimate's UID (e.g., \"k2v8qz1m9xw3rt5p\")",
                   "type": "string"
                 },
                 "payment_subject_type": {
-                  "description": "The type of entity for which the payment has been made. Available types: 'Meeting', 'EventAttendance', 'Invoice', 'ClientBookingPackage', 'ProductOrder'.",
-                  "type": "string"
+                  "description": "The type of entity for which the payment has been made. To pay a deposit on an estimate, send 'Deposit' with the deposit's UID and matter_id: an estimate itself cannot be paid (e.g., \"Invoice\", \"Deposit\")",
+                  "type": "string",
+                  "enum": [
+                    "Meeting",
+                    "EventAttendance",
+                    "Invoice",
+                    "ClientBookingPackage",
+                    "ProductOrder",
+                    "Cart",
+                    "Deposit",
+                    "ScheduledPayment"
+                  ]
                 },
                 "reference": {
                   "description": "Max 24 chars",
@@ -2959,6 +2974,7 @@
                       "offset_fee_enabled": false,
                       "offset_fee_eligible": false,
                       "surcharge_fee_rate": 0,
+                      "surcharge_fee_rate_max": null,
                       "convenience_fee_type": null,
                       "convenience_fee_value": 0
                     },
@@ -3124,9 +3140,14 @@
                           "default": false
                         },
                         "surcharge_fee_rate": {
-                          "description": "Read-only field. Current credit card surcharge rate for SMB cost recovery (e.g., 2.9).",
-                          "readOnly": true,
+                          "description": "Credit card surcharge rate in percent. Used only when offset_fee_mode is \"surcharge_fee\". Must be greater than 0 and not higher than surcharge_fee_rate_max. If not sent, the saved rate is kept. If no rate is saved, or the saved rate is higher than surcharge_fee_rate_max, the country maximum is used (e.g., 2.15).",
                           "type": "number"
+                        },
+                        "surcharge_fee_rate_max": {
+                          "description": "Maximum surcharge rate in percent for the business country. Null when the country does not support a surcharge (e.g., 3.0).",
+                          "readOnly": true,
+                          "type": "number",
+                          "x-nullable": true
                         },
                         "convenience_fee_type": {
                           "description": "Convenience fee type. Required if \"convenience_fee\".",
@@ -3259,6 +3280,7 @@
                       "offset_fee_enabled": true,
                       "offset_fee_eligible": true,
                       "surcharge_fee_rate": 2.9,
+                      "surcharge_fee_rate_max": 3.0,
                       "convenience_fee_type": null,
                       "convenience_fee_value": 0
                     },
@@ -3539,7 +3561,7 @@
         "consumes": [
           "application/json"
         ],
-        "description": "## Overview\nGet services list. Available for **Staff Tokens**.\n\n## Parameters\nNote: The `business_id` parameter should contain the business UID (unique identifier like '88pzdbz1hmkdoel4'), not the numeric database ID.",
+        "description": "## Overview\nGet services list. Available **without a token** and for **Client, Staff, and Directory tokens**.\n\n## Parameters\nNote: The `business_id` parameter should contain the business UID (unique identifier like '88pzdbz1hmkdoel4'), not the numeric database ID.",
         "parameters": [
           {
             "description": "Page number of results. Default: 1",
@@ -3630,7 +3652,7 @@
         "consumes": [
           "application/json"
         ],
-        "description": "## Overview\nGet services availability.\n\n## Required Parameters\nEither `service_ids` OR `id` must be provided. These parameters are mutually exclusive - use one or the other.\n\nAvailable for **Staff, Directory, and Client tokens**",
+        "description": "## Overview\nGet services availability.\n\n## Required Parameters\nEither `service_ids` OR `id` must be provided. These parameters are mutually exclusive - use one or the other.\n\nAvailable **without a token** and for **Client, Staff, and Directory tokens**.",
         "parameters": [
           {
             "description": "Comma-separated list of service UIDs. Either `service_ids` OR `id` must be provided (mutually exclusive).",
@@ -3727,7 +3749,7 @@
         "consumes": [
           "application/json"
         ],
-        "description": "## Overview\nGet specific service details.\n\nAvailable for **Staff, Directory, and Client tokens**",
+        "description": "## Overview\nGet specific service details.\n\nAvailable **without a token** and for **Client, Staff, and Directory tokens**.",
         "parameters": [
           {
             "description": "Service UID",
@@ -3785,7 +3807,7 @@
         "consumes": [
           "application/json"
         ],
-        "description": "## Overview\nGet specific service availability.\n\nAvailable for **Staff, Directory, and Client tokens**",
+        "description": "## Overview\nGet specific service availability.\n\nAvailable **without a token** and for **Client, Staff, and Directory tokens**.",
         "parameters": [
           {
             "description": "Service UID",
