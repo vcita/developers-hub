@@ -94,6 +94,227 @@
       "readOnly": true,
       "description": "Pre-signed S3 URL for the thumbnail scaled to 150px height, with width following the source's aspect ratio (never upscaled). Available for images and, as a poster frame, for videos, after successful processing. Null for other file types or pending uploads (e.g., \"https://s3.amazonaws.com/files-bucket/path/to/thumb_150.jpg?signature=...\")."
     },
+    "ai_content": {
+      "type": "object",
+      "nullable": true,
+      "readOnly": true,
+      "description": "The AI scan result of the file: what the file is, its key facts and, on request, its full text. Returned to staff tokens only, when the AI file scan is on for the business; never to clients. Null when the file has no scan. `content` is added only with `include=ai_content.content` (e.g., {\"status\": \"done\", \"document_type\": \"receipt\"} or null).",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "done",
+            "skipped",
+            "failed"
+          ],
+          "readOnly": true,
+          "description": "State of the scan. **pending**: the scan is in progress. **done**: the file was read. **skipped**: the file was not read, see `error_code`. **failed**: the scan failed after a retry (e.g., \"done\", \"skipped\")."
+        },
+        "depth": {
+          "type": "string",
+          "enum": [
+            "deep",
+            "brief"
+          ],
+          "readOnly": true,
+          "description": "How much of the file was read. **deep**: the whole file. **brief**: only its first part, because the file is over a read limit (e.g., \"deep\", \"brief\")."
+        },
+        "document_type": {
+          "type": "string",
+          "enum": [
+            "photo",
+            "screenshot",
+            "tax_document",
+            "bank_statement",
+            "resume",
+            "intake_form",
+            "medical_insurance",
+            "medical_record",
+            "contract",
+            "payment_confirmation",
+            "receipt",
+            "invoice",
+            "estimate",
+            "letter",
+            "report",
+            "drawing",
+            "certificate",
+            "government_id",
+            "price_list",
+            "contact_list",
+            "spreadsheet",
+            "other"
+          ],
+          "readOnly": true,
+          "description": "What the file is (e.g., \"receipt\", \"contract\", \"photo\")."
+        },
+        "title": {
+          "type": "string",
+          "readOnly": true,
+          "description": "A short title of the file in the business language, at most 80 characters (e.g., \"Pharmacy receipt from Green Leaf Pharmacy, total USD 45.09\")."
+        },
+        "summary": {
+          "type": "string",
+          "readOnly": true,
+          "description": "One or two sentences about the file and its main facts, in the business language (e.g., \"Receipt from Green Leaf Pharmacy dated 2026-11-18. Total USD 45.09, paid by VISA card ending 4417.\")."
+        },
+        "language": {
+          "type": "string",
+          "readOnly": true,
+          "description": "ISO 639-1 code of the file's main language, or `none` when the file has no text (e.g., \"en\", \"he\", \"none\")."
+        },
+        "key_fields": {
+          "type": "array",
+          "readOnly": true,
+          "description": "Up to 20 facts written in the file. Card, ID and account numbers keep only their last 4 characters (e.g., [{\"name\": \"total_amount\", \"type\": \"amount\", \"value\": \"45.09\", \"currency\": \"USD\"}]).",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Name of the fact in snake_case (e.g., \"total_amount\", \"issue_date\")."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "number",
+                  "amount",
+                  "percent",
+                  "date",
+                  "datetime",
+                  "time",
+                  "phone",
+                  "email",
+                  "url",
+                  "address",
+                  "person",
+                  "organization",
+                  "reference",
+                  "boolean"
+                ],
+                "description": "Type of the value (e.g., \"amount\", \"date\")."
+              },
+              "value": {
+                "type": "string",
+                "description": "The value, normalized: dates as YYYY-MM-DD, amounts as \"1250.00\" (e.g., \"45.09\", \"2026-11-18\")."
+              },
+              "raw": {
+                "type": "string",
+                "description": "The value as written in the file, when it differs from `value` (e.g., \"Nov 18, 2026\")."
+              },
+              "label": {
+                "type": "string",
+                "description": "The file's own label for the value (e.g., \"TOTAL USD\")."
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO 4217 code, for amounts (e.g., \"USD\")."
+              },
+              "page": {
+                "type": "integer",
+                "description": "1-based page of a PDF where the value is (e.g., 1, 2)."
+              },
+              "sensitive": {
+                "type": "string",
+                "enum": [
+                  "pii",
+                  "health",
+                  "financial",
+                  "government_id",
+                  "payment_card"
+                ],
+                "description": "Kind of sensitive data the value holds (e.g., \"pii\", \"payment_card\")."
+              },
+              "uncertain": {
+                "type": "boolean",
+                "description": "True when the value is illegible, ambiguous or incomplete (e.g., true, false)."
+              }
+            },
+            "required": [
+              "name",
+              "type",
+              "value"
+            ]
+          }
+        },
+        "sensitive": {
+          "type": "array",
+          "readOnly": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "pii",
+              "health",
+              "financial",
+              "government_id",
+              "payment_card"
+            ]
+          },
+          "description": "Kinds of sensitive data that the file holds (e.g., [\"health\", \"payment_card\"])."
+        },
+        "facts": {
+          "type": "object",
+          "readOnly": true,
+          "additionalProperties": true,
+          "description": "Facts measured by code, never by the model: format, size, pages, image size, sheets, rows, and `truncated` (e.g., {\"format\": \"application/pdf\", \"size_bytes\": 20480, \"pages_total\": 2, \"truncated\": false})."
+        },
+        "content": {
+          "type": "string",
+          "readOnly": true,
+          "description": "The full text of the file, up to 200,000 characters: text extracted by code, then the transcription of images and scanned pages. Returned only with `include=ai_content.content` on a single file (e.g., \"GREEN LEAF PHARMACY\\n220 Main St ...\")."
+        },
+        "error_code": {
+          "type": "string",
+          "readOnly": true,
+          "nullable": true,
+          "description": "Why the file was skipped or failed: unsupported_type, image_too_small, file_too_large, unreadable_pdf, unreadable_file, no_readable_content, feature_disabled, scan_failed (e.g., \"unsupported_type\" or null)."
+        },
+        "scanned_at": {
+          "type": "string",
+          "format": "date-time",
+          "readOnly": true,
+          "nullable": true,
+          "description": "When the scan result was saved (e.g., \"2026-11-30T15:18:30.000Z\" or null)."
+        }
+      },
+      "example": {
+        "status": "done",
+        "depth": "deep",
+        "document_type": "receipt",
+        "title": "Pharmacy receipt from Green Leaf Pharmacy, total USD 45.09",
+        "summary": "Receipt from Green Leaf Pharmacy dated 2026-11-18. Total USD 45.09, paid by VISA card ending 4417.",
+        "language": "en",
+        "key_fields": [
+          {
+            "name": "total_amount",
+            "type": "amount",
+            "value": "45.09",
+            "label": "TOTAL USD",
+            "currency": "USD"
+          },
+          {
+            "name": "card_last4",
+            "type": "reference",
+            "value": "4417",
+            "raw": "**** 4417",
+            "sensitive": "payment_card"
+          }
+        ],
+        "sensitive": [
+          "payment_card"
+        ],
+        "facts": {
+          "format": "image/jpeg",
+          "size_bytes": 63935,
+          "image_width": 700,
+          "image_height": 900,
+          "truncated": false
+        },
+        "scanned_at": "2026-11-30T15:18:30.000Z"
+      }
+    },
     "created_by": {
       "type": "string",
       "enum": ["staff", "client"],
