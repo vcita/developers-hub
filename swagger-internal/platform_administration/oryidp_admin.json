@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Ory login - oryidp admin API",
-    "description": "oryidp's admin API for vcita employees (support and directory tooling): register a directory for the Ory login, import its staff, apply the Kratos registry, find a tenant's Ory identities, list and end their sessions, read a tenant's Hydra client, see the current admin session, and read the audit trail of these calls.\n\n**Path:** the browser reaches the admin API at `/apigw/api/oryidp/...` on the API host.\n\n**Authentication:** an Okta session of a vcita employee, not a vcita token. The browser opens `/apigw/api/oryidp/admin/okta/login` and signs in with Okta. The session lasts at most one hour. The Okta sign-in routes (`/admin/okta/login`, `/admin/okta/callback`, `/admin/okta/logout`) are OIDC redirects and are not listed here.\n\n**Directory registration:** a registration writes the directory's Kratos registry row, its Ory provider and its Hydra client. A directory with `pending: true` cannot log in until the next Apply (`POST /apigw/api/oryidp/v3/integrations/idp_instance_applies`).\n\n**Response envelopes:** success `{ \"success\": true, \"data\": ... }`; error `{ \"success\": false, \"errors\": [{ \"field\"?, \"code\", \"message\" }] }`.\n\nThese routes are internal and are not part of the public developer API.",
+    "description": "oryidp's admin API for vcita employees (support and directory tooling): register a directory for the Ory login, import its staff, apply the Kratos registry, find a tenant's Ory identities, list and end their sessions, read a tenant's Hydra client, refresh the password policy of a business, see the current admin session, and read the audit trail of these calls.\n\n**Path:** the browser reaches the admin API at `/apigw/api/oryidp/...` on the API host.\n\n**Authentication:** an Okta session of a vcita employee, not a vcita token. The browser opens `/apigw/api/oryidp/admin/okta/login` and signs in with Okta. The session lasts at most one hour. The Okta sign-in routes (`/admin/okta/login`, `/admin/okta/callback`, `/admin/okta/logout`) are OIDC redirects and are not listed here.\n\n**Directory registration:** a registration writes the directory's Kratos registry row, its Ory provider and its Hydra client. A directory with `pending: true` cannot log in until the next Apply (`POST /apigw/api/oryidp/v3/integrations/idp_instance_applies`).\n\n**Response envelopes:** success `{ \"success\": true, \"data\": ... }`; error `{ \"success\": false, \"errors\": [{ \"field\"?, \"code\", \"message\" }] }`.\n\nThese routes are internal and are not part of the public developer API.",
     "version": "1.0.0",
     "contact": {}
   },
@@ -1617,6 +1617,287 @@
                       "message": "Hydra answered 500"
                     }
                   ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "oryidp cannot serve the call now: Okta sign-in is not configured, or the admin audit trail is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "okta": {
+                    "summary": "Okta sign-in is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Okta sign-in is not configured"
+                        }
+                      ]
+                    }
+                  },
+                  "audit": {
+                    "summary": "The admin audit trail is not available",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "The admin audit trail is not available"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The call took more than 15 seconds. oryidp's v3 error filter gives this status the code `bad_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "x-internal": true
+      }
+    },
+    "/apigw/api/oryidp/v3/access_control/password_policies/{business_uid}/refresh": {
+      "post": {
+        "operationId": "refreshOryPasswordPolicy",
+        "summary": "Refresh the password policy of a business",
+        "description": "[Internal use only] oryidp reads the password policy of the business from core again (`strong`, `long_strong` or none) and updates two things: its list of businesses with a strong password policy, and the `password_policy` marker in `metadata_public` of each staff identity of the business. Core events keep the list up to date. Use this call to repair a business whose event was lost. When core refuses the policy read (`403`, for example a directory without the Ory login), oryidp removes the business from the list and the marker from its identities. The body is not read. Each call with a valid Okta session writes an audit row (`password_policies.refresh`). Available with an **Okta session** of a vcita employee (no token). oryidp stops the call after 15 seconds (`408`).",
+        "tags": [
+          "Ory admin"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "business_uid",
+            "in": "path",
+            "required": true,
+            "description": "The UID of the business: 1 to 32 letters or digits (e.g., \"b7k2m9x4q1w8e5r3\").",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{1,32}$"
+            },
+            "example": "b7k2m9x4q1w8e5r3"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "oryidp read the policy from core, updated the list and the markers of every staff identity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/PasswordPolicyRefresh"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "business_uid": "b7k2m9x4q1w8e5r3",
+                    "password_policy": "long_strong",
+                    "directory_uid": "6r0g3nj3yg3l22rw",
+                    "identities": {
+                      "marked": 2,
+                      "cleared": 0,
+                      "unchanged": 1,
+                      "skipped": 0,
+                      "failed": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`business_uid` is not 1 to 32 letters or digits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "message": "A valid business_uid is required",
+                      "field": "business_uid"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid Okta session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "An Okta session is required: open <admin base>/okta/login"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "oryidp refuses the call: the write did not start on the admin API's origin, or the admin access of oryidp is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "origin": {
+                    "summary": "The write did not start on the admin API's origin",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "forbidden",
+                          "message": "This write did not start on this origin"
+                        }
+                      ]
+                    }
+                  },
+                  "config": {
+                    "summary": "The admin access is not configured",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "forbidden",
+                          "message": "Every admin call is refused"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The business has no staff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "The business has no staff",
+                      "field": "business_uid"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "oryidp failed with an unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unexpected",
+                      "message": "Internal server error"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Core did not give the policy, or the marker of one or more identities did not change. In the second case, the list already has the new policy. Call the refresh again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "core": {
+                    "summary": "Core answered with a status other than 200 or 403",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "core_error",
+                          "message": "Core answered 500"
+                        }
+                      ]
+                    }
+                  },
+                  "core_unreached": {
+                    "summary": "Core was not reached, or its answer was lost",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "unexpected",
+                          "message": "Bad Gateway"
+                        }
+                      ]
+                    }
+                  },
+                  "markers": {
+                    "summary": "One or more identities kept the old marker",
+                    "value": {
+                      "success": false,
+                      "errors": [
+                        {
+                          "code": "markers_failed",
+                          "message": "The policy is strong, but 1 identities kept the old marker; call refresh again"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -3635,6 +3916,65 @@
             "type": "string",
             "format": "date-time",
             "description": "Last update (e.g., \"2026-11-28T08:00:00Z\")."
+          }
+        }
+      },
+      "PasswordPolicyRefresh": {
+        "type": "object",
+        "properties": {
+          "business_uid": {
+            "type": "string",
+            "description": "The UID of the business (e.g., \"b7k2m9x4q1w8e5r3\").",
+            "readOnly": true
+          },
+          "password_policy": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "strong",
+              "long_strong",
+              null
+            ],
+            "description": "The policy that oryidp stored, or null when the business has no strong password policy (e.g., \"long_strong\").",
+            "readOnly": true
+          },
+          "directory_uid": {
+            "type": "string",
+            "nullable": true,
+            "description": "The directory of the first staff of the business, or null (e.g., \"6r0g3nj3yg3l22rw\").",
+            "readOnly": true
+          },
+          "identities": {
+            "type": "object",
+            "description": "How many staff identities each result has.",
+            "readOnly": true,
+            "properties": {
+              "marked": {
+                "type": "integer",
+                "readOnly": true,
+                "description": "Identities that got the marker or a new marker value (e.g., 2)."
+              },
+              "cleared": {
+                "type": "integer",
+                "readOnly": true,
+                "description": "Identities that lost the marker (e.g., 0)."
+              },
+              "unchanged": {
+                "type": "integer",
+                "readOnly": true,
+                "description": "Identities that already had the right marker (e.g., 1)."
+              },
+              "skipped": {
+                "type": "integer",
+                "readOnly": true,
+                "description": "Staff with no Kratos identity, or in a directory without the Ory login (e.g., 0)."
+              },
+              "failed": {
+                "type": "integer",
+                "readOnly": true,
+                "description": "Identities whose marker did not change. More than 0 answers `502` (e.g., 0)."
+              }
+            }
           }
         }
       },
