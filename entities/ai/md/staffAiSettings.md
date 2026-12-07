@@ -30,7 +30,7 @@ AI settings configuration for a staff member, controlling which AI features and 
 
 | Name | Description | Type | Required |
 | --- | --- | --- | --- |
-| categories | Which Pulse categories the staff member sees. true means show. A category that the staff member never changed has its default value. Needs attention always shows and is not a setting | object | Yes |
+| categories | Which Pulse categories the staff member sees. true means show. A category that the staff member never changed has its default value. The response always includes all three categories. Needs attention always shows and is not a setting | object |  |
 
 ## Example
 
