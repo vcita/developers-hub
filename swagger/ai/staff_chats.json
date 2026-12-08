@@ -1,0 +1,1715 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "BizAI Staff Chats",
+    "version": "3.0",
+    "description": "The chat history of BizAI 2.0: the chats of each staff member with the BizAI agent and their messages. The BizAI panel lists, opens, searches, archives and deletes chats, and the BizAI agent reads a chat to continue it. The BizAI agent stores the messages of each turn after the turn. Not to be confused with the BizAI 1.0 chats under `/v3/ai/bizai_chats`.\n\nApproved deviation from the v3 standard: StaffChatMessage has no DELETE route. A message is deleted only with its chat."
+  },
+  "servers": [
+    {
+      "url": "https://api.vcita.biz",
+      "description": "API Gateway server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Staff Chats",
+      "description": "The BizAI chats of a staff member."
+    },
+    {
+      "name": "Staff Chat Messages",
+      "description": "The messages of a BizAI chat."
+    }
+  ],
+  "paths": {
+    "/v3/ai/staff_chats": {
+      "get": {
+        "tags": [
+          "Staff Chats"
+        ],
+        "operationId": "getStaffChats",
+        "summary": "Get all StaffChats",
+        "description": "## Overview\nGet the BizAI chats of the staff member of the token, for the chat history list. A staff member sees only their own chats. Deleted chats are not returned.\n\nBy default the list holds the active chats, newest activity first. Use `status` for the archived chats, and `search_text` to find chats by the text of their messages.\n\nAvailable for **Staff** tokens.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Filter by chat status (e.g., \"archived\"). Defaults to `active`. When `search_text` or `recommendation_uid` is set and `status` is not, the list covers active and archived chats.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived"
+              ]
+            }
+          },
+          {
+            "name": "recommendation_uid",
+            "in": "query",
+            "required": false,
+            "description": "Return only the chat about this Pulse recommendation (e.g., \"rec_7h2k9m4p1q8w\"). Used to open the chat of a recommendation. Returns an empty list when the staff member has no chat about it yet.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search_text",
+            "in": "query",
+            "required": false,
+            "description": "Return only the chats that have a message with these words (e.g., \"Dana reschedule\"). Matches whole words in the message text, in any order. Each chat in the result has `matching_message`. At least 2 characters, at most 200.",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, starting at 1 (e.g., 1).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "description": "Items per page (e.g., 25). Defaults to 25, at most 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "The sort order, as `field:asc|desc` (e.g., \"last_activity_at:desc\"). Allowed fields: `last_activity_at`, `created_at`. Defaults to `last_activity_at:desc`.",
+            "schema": {
+              "type": "string",
+              "default": "last_activity_at:desc"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The chats were retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/StaffChatsList"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "staff_chats": [
+                      {
+                        "uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
+                        "business_uid": "k98axtpqg7h1whh6",
+                        "staff_uid": "0fdf1a4928dc79b3",
+                        "title": "Reschedule Dana's appointment",
+                        "status": "active",
+                        "source": "pulse",
+                        "recommendation_uid": "rec_7h2k9m4p1q8w",
+                        "unread": false,
+                        "needs_confirmation": true,
+                        "last_activity_at": "2026-12-08T09:15:00Z",
+                        "last_opened_at": "2026-12-08T09:16:00Z",
+                        "created_at": "2026-12-08T09:00:00Z",
+                        "updated_at": "2026-12-08T09:16:00Z"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - a query parameter or the body is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "per_page must not be greater than 100"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the bearer token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Invalid or missing token"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the token type cannot call this route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "This token cannot access this resource"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Staff Chats"
+        ],
+        "operationId": "createStaffChat",
+        "summary": "Create a StaffChat",
+        "description": "## Overview\nCreate a chat for the staff member of the token. The BizAI panel does not call this route: bizaichat creates a panel chat from the first turn event of the BizAI agent. This route is for internal services.\n\nA create with a `recommendation_uid` that already has a chat of this staff member returns 409. Chats created from turn events can have more than one chat per recommendation.\n\nAvailable for **Staff** tokens.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffChatRequest"
+              },
+              "example": {
+                "source": "pulse",
+                "recommendation_uid": "rec_7h2k9m4p1q8w"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The chat was created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "https://vcita.github.io/developers-hub/entities/ai/StaffChat.json"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
+                    "business_uid": "k98axtpqg7h1whh6",
+                    "staff_uid": "0fdf1a4928dc79b3",
+                    "title": "Reschedule Dana's appointment",
+                    "status": "active",
+                    "source": "pulse",
+                    "recommendation_uid": "rec_7h2k9m4p1q8w",
+                    "unread": false,
+                    "needs_confirmation": true,
+                    "last_activity_at": "2026-12-08T09:15:00Z",
+                    "last_opened_at": "2026-12-08T09:16:00Z",
+                    "created_at": "2026-12-08T09:00:00Z",
+                    "updated_at": "2026-12-08T09:16:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - a query parameter or the body is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "per_page must not be greater than 100"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the bearer token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Invalid or missing token"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the token type cannot call this route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "This token cannot access this resource"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict - the staff member already has a chat about this recommendation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "field": "recommendation_uid",
+                      "code": "conflict",
+                      "message": "A chat about this recommendation already exists"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity - a field value is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "field": "recommendation_uid",
+                      "code": "invalid",
+                      "message": "recommendation_uid is required when source is pulse"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v3/ai/staff_chats/{uid}": {
+      "get": {
+        "tags": [
+          "Staff Chats"
+        ],
+        "operationId": "getStaffChat",
+        "summary": "Retrieve a StaffChat",
+        "description": "## Overview\nRetrieve one chat of the staff member of the token. The call has no side effects: to mark the chat as opened, update `last_opened_at`.\n\nAvailable for **Staff** tokens.",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "description": "The unique identifier of the chat.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The chat was retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "https://vcita.github.io/developers-hub/entities/ai/StaffChat.json"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
+                    "business_uid": "k98axtpqg7h1whh6",
+                    "staff_uid": "0fdf1a4928dc79b3",
+                    "title": "Reschedule Dana's appointment",
+                    "status": "active",
+                    "source": "pulse",
+                    "recommendation_uid": "rec_7h2k9m4p1q8w",
+                    "unread": false,
+                    "needs_confirmation": true,
+                    "last_activity_at": "2026-12-08T09:15:00Z",
+                    "last_opened_at": "2026-12-08T09:16:00Z",
+                    "created_at": "2026-12-08T09:00:00Z",
+                    "updated_at": "2026-12-08T09:16:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the bearer token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Invalid or missing token"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the token type cannot call this route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "This token cannot access this resource"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found - the chat does not exist, was deleted, or belongs to another staff member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "Chat not found"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Staff Chats"
+        ],
+        "operationId": "updateStaffChat",
+        "summary": "Update a StaffChat",
+        "description": "## Overview\nUpdate a chat of the staff member of the token: rename it (`title`), archive or restore it (`status`), or mark it as opened (`last_opened_at`, which clears `unread`). Fields that are not in the body do not change.\n\nAvailable for **Staff** tokens.",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "description": "The unique identifier of the chat.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffChatRequest"
+              },
+              "example": {
+                "status": "archived"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The chat was updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "https://vcita.github.io/developers-hub/entities/ai/StaffChat.json"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
+                    "business_uid": "k98axtpqg7h1whh6",
+                    "staff_uid": "0fdf1a4928dc79b3",
+                    "title": "Reschedule Dana's appointment",
+                    "status": "archived",
+                    "source": "pulse",
+                    "recommendation_uid": "rec_7h2k9m4p1q8w",
+                    "unread": false,
+                    "needs_confirmation": true,
+                    "last_activity_at": "2026-12-08T09:15:00Z",
+                    "last_opened_at": "2026-12-08T09:16:00Z",
+                    "created_at": "2026-12-08T09:00:00Z",
+                    "updated_at": "2026-12-08T09:16:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - a query parameter or the body is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "per_page must not be greater than 100"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the bearer token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Invalid or missing token"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the token type cannot call this route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "This token cannot access this resource"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found - the chat does not exist, was deleted, or belongs to another staff member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "Chat not found"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity - a field value is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "field": "status",
+                      "code": "invalid",
+                      "message": "status must be one of: active, archived"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Staff Chats"
+        ],
+        "operationId": "deleteStaffChat",
+        "summary": "Delete a StaffChat",
+        "description": "## Overview\nDelete a chat of the staff member of the token. The chat and its messages leave the history list and search at once, and a later call for the chat returns 404. The response holds the deleted chat.\n\nAvailable for **Staff** tokens.",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "description": "The unique identifier of the chat.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The chat was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "https://vcita.github.io/developers-hub/entities/ai/StaffChat.json"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
+                    "business_uid": "k98axtpqg7h1whh6",
+                    "staff_uid": "0fdf1a4928dc79b3",
+                    "title": "Reschedule Dana's appointment",
+                    "status": "active",
+                    "source": "pulse",
+                    "recommendation_uid": "rec_7h2k9m4p1q8w",
+                    "unread": false,
+                    "needs_confirmation": true,
+                    "last_activity_at": "2026-12-08T09:15:00Z",
+                    "last_opened_at": "2026-12-08T09:16:00Z",
+                    "created_at": "2026-12-08T09:00:00Z",
+                    "updated_at": "2026-12-08T09:16:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the bearer token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Invalid or missing token"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the token type cannot call this route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "This token cannot access this resource"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found - the chat does not exist, was deleted, or belongs to another staff member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "Chat not found"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v3/ai/staff_chat_messages": {
+      "get": {
+        "tags": [
+          "Staff Chat Messages"
+        ],
+        "operationId": "getStaffChatMessages",
+        "summary": "Get all StaffChatMessages",
+        "description": "## Overview\nGet the messages of one chat of the staff member of the token, newest first. `staff_chat_uid` is required.\n\nA long chat loads in chunks: the first call returns the newest `per_page` messages, and each next call sets `before_message_uid` to the oldest message it has, to get the chunk before it. Chunks use `before_message_uid` and not `page`, so a new message does not shift the chunks.\n\n`agent_context` is returned only to the internal app of the BizAI agent, which reads the chat for the staff member to continue it. Other Staff tokens never get it.\n\nAvailable for **Staff** tokens.",
+        "parameters": [
+          {
+            "name": "staff_chat_uid",
+            "in": "query",
+            "required": true,
+            "description": "The chat whose messages to return (e.g., \"0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47\"). A chat of another staff member returns 404.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before_message_uid",
+            "in": "query",
+            "required": false,
+            "description": "Return only the messages before this message of the chat (e.g., \"5c1d7e2a-3b9f-4a6e-8d0c-7f2e1a9b4c63\"). Omit to get the newest messages.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "description": "Messages per chunk (e.g., 50). Defaults to 50, at most 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The messages were retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/StaffChatMessagesList"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "staff_chat_messages": [
+                      {
+                        "uid": "5c1d7e2a-3b9f-4a6e-8d0c-7f2e1a9b4c63",
+                        "staff_chat_uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
+                        "business_uid": "k98axtpqg7h1whh6",
+                        "staff_uid": "0fdf1a4928dc79b3",
+                        "turn_index": 3,
+                        "role": "assistant",
+                        "status": "complete",
+                        "content": "Do you want me to move Dana's appointment to Tuesday at 10:00?\n<interaction type=\"confirm\" uid=\"int_4f8a2c\"><entity type=\"appointment\" uid=\"appt_xyz789\" start_time=\"2026-12-09T08:00:00.000Z\" state=\"scheduled\" /></interaction>",
+                        "interaction": null,
+                        "card_states": {
+                          "int_4f8a2c": {
+                            "status": "confirmed"
+                          }
+                        },
+                        "agent_context": null,
+                        "created_at": "2026-12-08T09:15:00Z",
+                        "updated_at": "2026-12-08T09:15:20Z",
+                        "chat_topic": {
+                          "title": "Dana Levi",
+                          "entity": {
+                            "type": "contact",
+                            "uid": "zk3qdvg4f3m6zdn8",
+                            "first_name": "Dana"
+                          }
+                        },
+                        "entity_cards": [
+                          {
+                            "type": "appointment",
+                            "uid": "appt_xyz789",
+                            "start_time": "2026-12-09T08:00:00.000Z",
+                            "state": "scheduled"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - a query parameter or the body is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "per_page must not be greater than 100"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the bearer token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Invalid or missing token"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the token type cannot call this route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "This token cannot access this resource"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found - the chat does not exist, was deleted, or belongs to another staff member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "Chat not found"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity - a field value is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "field": "before_message_uid",
+                      "code": "invalid",
+                      "message": "before_message_uid is not a message of this chat"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Staff Chat Messages"
+        ],
+        "operationId": "createStaffChatMessage",
+        "summary": "Create a StaffChatMessage",
+        "description": "## Overview\nAdd a message of the staff member to a chat, for a vcita service that starts a BizAI turn without the panel (phase 2). The message gets the next `turn_index`, and the agent reply is stored when the turn ends. The BizAI panel does not use this route: the BizAI agent stores the messages of live turns.\n\nAvailable for **Internal** tokens.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffChatMessageRequest"
+              },
+              "example": {
+                "staff_chat_uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
+                "content": "Summarize the new leads of this week."
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The message was created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "https://vcita.github.io/developers-hub/entities/ai/StaffChatMessage.json"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "5c1d7e2a-3b9f-4a6e-8d0c-7f2e1a9b4c63",
+                    "staff_chat_uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
+                    "business_uid": "k98axtpqg7h1whh6",
+                    "staff_uid": "0fdf1a4928dc79b3",
+                    "turn_index": 3,
+                    "role": "user",
+                    "status": "complete",
+                    "content": "Summarize the new leads of this week.",
+                    "chat_topic": null,
+                    "interaction": null,
+                    "card_states": {},
+                    "agent_context": null,
+                    "created_at": "2026-12-08T09:15:00Z",
+                    "updated_at": "2026-12-08T09:15:20Z",
+                    "entity_cards": []
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - a query parameter or the body is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "per_page must not be greater than 100"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the bearer token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Invalid or missing token"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the token type cannot call this route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "This token cannot access this resource"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found - the chat does not exist, was deleted, or belongs to another staff member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "Chat not found"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict - a turn of this chat is still running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "conflict",
+                      "message": "A turn is already running in this chat"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity - a field value is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "field": "content",
+                      "code": "invalid",
+                      "message": "content must not be empty"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v3/ai/staff_chat_messages/{uid}": {
+      "get": {
+        "tags": [
+          "Staff Chat Messages"
+        ],
+        "operationId": "getStaffChatMessage",
+        "summary": "Retrieve a StaffChatMessage",
+        "description": "## Overview\nRetrieve one message of a chat of the staff member of the token.\n\nAvailable for **Staff** tokens.",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "description": "The unique identifier of the message.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "5c1d7e2a-3b9f-4a6e-8d0c-7f2e1a9b4c63"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The message was retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "https://vcita.github.io/developers-hub/entities/ai/StaffChatMessage.json"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "5c1d7e2a-3b9f-4a6e-8d0c-7f2e1a9b4c63",
+                    "staff_chat_uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
+                    "business_uid": "k98axtpqg7h1whh6",
+                    "staff_uid": "0fdf1a4928dc79b3",
+                    "turn_index": 3,
+                    "role": "assistant",
+                    "status": "complete",
+                    "content": "Do you want me to move Dana's appointment to Tuesday at 10:00?\n<interaction type=\"confirm\" uid=\"int_4f8a2c\"><entity type=\"appointment\" uid=\"appt_xyz789\" start_time=\"2026-12-09T08:00:00.000Z\" state=\"scheduled\" /></interaction>",
+                    "interaction": null,
+                    "card_states": {
+                      "int_4f8a2c": {
+                        "status": "confirmed"
+                      }
+                    },
+                    "agent_context": null,
+                    "created_at": "2026-12-08T09:15:00Z",
+                    "updated_at": "2026-12-08T09:15:20Z",
+                    "chat_topic": {
+                      "title": "Dana Levi",
+                      "entity": {
+                        "type": "contact",
+                        "uid": "zk3qdvg4f3m6zdn8",
+                        "first_name": "Dana"
+                      }
+                    },
+                    "entity_cards": [
+                      {
+                        "type": "appointment",
+                        "uid": "appt_xyz789",
+                        "start_time": "2026-12-09T08:00:00.000Z",
+                        "state": "scheduled"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the bearer token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Invalid or missing token"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the token type cannot call this route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "This token cannot access this resource"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found - the message does not exist, was deleted, or belongs to another staff member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "Message not found"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Staff Chat Messages"
+        ],
+        "operationId": "updateStaffChatMessage",
+        "summary": "Update a StaffChatMessage",
+        "description": "## Overview\nSave the state of the cards of a message after the staff member acted on them, so that a reopened chat shows them as confirmed, cancelled, dismissed or answered. Only `card_states` can change: the text of a message never changes.\n\nThe body holds the full `card_states` object, which replaces the stored one.\n\nAvailable for **Staff** tokens.",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "description": "The unique identifier of the message.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "5c1d7e2a-3b9f-4a6e-8d0c-7f2e1a9b4c63"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffChatMessageRequest"
+              },
+              "example": {
+                "card_states": {
+                  "int_4f8a2c": {
+                    "status": "confirmed"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The message was updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "https://vcita.github.io/developers-hub/entities/ai/StaffChatMessage.json"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "5c1d7e2a-3b9f-4a6e-8d0c-7f2e1a9b4c63",
+                    "staff_chat_uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
+                    "business_uid": "k98axtpqg7h1whh6",
+                    "staff_uid": "0fdf1a4928dc79b3",
+                    "turn_index": 3,
+                    "role": "assistant",
+                    "status": "complete",
+                    "content": "Do you want me to move Dana's appointment to Tuesday at 10:00?\n<interaction type=\"confirm\" uid=\"int_4f8a2c\"><entity type=\"appointment\" uid=\"appt_xyz789\" start_time=\"2026-12-09T08:00:00.000Z\" state=\"scheduled\" /></interaction>",
+                    "interaction": null,
+                    "card_states": {
+                      "int_4f8a2c": {
+                        "status": "confirmed"
+                      }
+                    },
+                    "agent_context": null,
+                    "created_at": "2026-12-08T09:15:00Z",
+                    "updated_at": "2026-12-08T09:15:20Z",
+                    "chat_topic": {
+                      "title": "Dana Levi",
+                      "entity": {
+                        "type": "contact",
+                        "uid": "zk3qdvg4f3m6zdn8",
+                        "first_name": "Dana"
+                      }
+                    },
+                    "entity_cards": [
+                      {
+                        "type": "appointment",
+                        "uid": "appt_xyz789",
+                        "start_time": "2026-12-09T08:00:00.000Z",
+                        "state": "scheduled"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - a query parameter or the body is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "bad_request",
+                      "message": "per_page must not be greater than 100"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the bearer token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Invalid or missing token"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the token type cannot call this route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "forbidden",
+                      "message": "This token cannot access this resource"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found - the message does not exist, was deleted, or belongs to another staff member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "not_found",
+                      "message": "Message not found"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity - a field value is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "field": "card_states",
+                      "code": "invalid",
+                      "message": "card_states must be an object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "description": "The standard v3 error envelope.",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Always false for an error."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "The field that caused the error, when one did (e.g., \"status\")."
+                },
+                "code": {
+                  "type": "string",
+                  "description": "A machine-readable error code (e.g., \"bad_request\", \"unauthorized\", \"forbidden\", \"not_found\", \"conflict\", \"invalid\")."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "A human-readable message (e.g., \"Chat not found\")."
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "success",
+          "errors"
+        ]
+      },
+      "StaffChatsList": {
+        "type": "object",
+        "properties": {
+          "staff_chats": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "https://vcita.github.io/developers-hub/entities/ai/StaffChat.json"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "matching_message": {
+                      "allOf": [
+                        {
+                          "$ref": "https://vcita.github.io/developers-hub/entities/ai/StaffChatMessage.json"
+                        }
+                      ],
+                      "description": "Present only when `search_text` is set: the newest message of the chat that matches the search. Its `agent_context` is never returned here."
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "staff_chats"
+        ]
+      },
+      "StaffChatMessagesList": {
+        "type": "object",
+        "properties": {
+          "staff_chat_messages": {
+            "type": "array",
+            "items": {
+              "$ref": "https://vcita.github.io/developers-hub/entities/ai/StaffChatMessage.json"
+            }
+          }
+        },
+        "required": [
+          "staff_chat_messages"
+        ]
+      },
+      "CreateStaffChatRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The title of the chat that the history list shows (e.g., \"Reschedule Dana's appointment\"). The agent sets it from the chat topic, and the staff member can rename the chat. Null until the first title is known."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "user",
+              "pulse",
+              "internal_service",
+              "partner_app"
+            ],
+            "default": "user",
+            "description": "What started the chat. The history list and the chat show an icon for it.\n\n* `user` - The staff member started the chat in the BizAI panel.\n* `pulse` - The staff member opened a Pulse recommendation and sent the first message about it. `recommendation_uid` names the recommendation.\n* `internal_service` - A vcita service started the chat without the BizAI panel (phase 2).\n* `partner_app` - A partner app started the chat (phase 2).\n\nSet on create and never changed.\n\nA Staff token can set `user` or `pulse`."
+          },
+          "recommendation_uid": {
+            "type": "string",
+            "description": "The unique identifier of the Pulse recommendation that the chat is about (e.g., \"rec_7h2k9m4p1q8w\"). Set only when `source` is `pulse`, on create, and never changed. A create through the API with a recommendation that already has a chat of this staff member returns 409. A chat created from turn events does not have this check, so a recommendation can have more than one chat. The client lists the chats with the `recommendation_uid` filter (latest activity first) to find it."
+          }
+        }
+      },
+      "UpdateStaffChatRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The title of the chat that the history list shows (e.g., \"Reschedule Dana's appointment\"). The agent sets it from the chat topic, and the staff member can rename the chat. Null until the first title is known."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "description": "The state of the chat in the history list.\n\n* `active` - The chat shows in the main history list. A new chat is active.\n* `archived` - The staff member archived the chat. It shows only in the archived list and in search. Set it back to `active` to restore the chat.\n\nA deleted chat is not returned at all."
+          },
+          "last_opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The date and time when the staff member last opened the chat, in ISO 8601 format (e.g., \"2026-12-08T09:16:00Z\"). The client sets it when the staff member opens the chat, which clears `unread`. Null until the chat is opened for the first time."
+          }
+        }
+      },
+      "CreateStaffChatMessageRequest": {
+        "type": "object",
+        "properties": {
+          "staff_chat_uid": {
+            "type": "string",
+            "description": "The unique identifier of the StaffChat that holds the message (e.g., \"0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47\")."
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000,
+            "description": "The text of the message, as the agent streamed it to the panel (e.g., \"I moved the appointment to Tuesday at 10:00.\"). A reply can hold the inline tags of the BizAI chat protocol: `<interaction>` blocks with `<entity/>` cards, suggestions and questions. The client parses them the same way as a live reply, so a reopened chat shows the same cards. Each card holds the data of the entity at the time of the chat. A message from a service holds plain text only"
+          }
+        },
+        "required": [
+          "staff_chat_uid",
+          "content"
+        ]
+      },
+      "UpdateStaffChatMessageRequest": {
+        "type": "object",
+        "properties": {
+          "card_states": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "The state of each card of the message after the staff member acted on it, by the key of the card in the message (e.g., {\"int_4f8a2c\": {\"status\": \"confirmed\"}}). The client sets it, so that a reopened chat shows the card as confirmed, cancelled, dismissed or answered. An empty object when no card was acted on.. The body replaces the stored object"
+          }
+        },
+        "required": [
+          "card_states"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Provide a valid bearer token in the Authorization header. Example: 'Authorization: Bearer {app_token}'"
+      }
+    }
+  }
+}
