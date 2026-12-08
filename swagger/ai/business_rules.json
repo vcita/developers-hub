@@ -108,6 +108,45 @@
               "question": "What are your hours?",
               "answer": "9 to 5"
             }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The title of the rule, for example the name of a Knowledge & Files item (e.g., \"Parking\"). At most 255 characters.",
+            "example": "Parking"
+          },
+          "load_mode": {
+            "type": "string",
+            "enum": [
+              "always",
+              "search"
+            ],
+            "description": "The own load mode of the rule (e.g., \"always\", \"search\"). Without it the rule loads `always`, except a `client_facing_bot_policies` rule, which loads by `search`.",
+            "example": "search"
+          },
+          "entry_point": {
+            "type": "string",
+            "enum": [
+              "api",
+              "rules_page",
+              "knowledge_page",
+              "bizai_chat",
+              "receptionist_training",
+              "receptionist_setup",
+              "setup_generation"
+            ],
+            "description": "Where the write comes from (e.g., \"rules_page\", \"bizai_chat\"). Optional. Without it the write counts as `api`. It sets `author_type` together with the token:\n\n* A staff token: `bizai_chat` and `receptionist_training` give `owner_via_ai`, any other value gives `owner`.\n* An app token of a vcita app that writes for the owner (aiagents): `receptionist_setup` gives `owner`; `rules_page`, `knowledge_page`, `bizai_chat` and `receptionist_training` give `owner_via_ai`; any other value gives `partner`.\n* Any other app token: `partner`.\n* `setup_generation`: `platform`.\n\nAn `owner` or `owner_via_ai` rule written with a staff member is confirmed: the response holds `confirmed_at`. `knowledge_page` places a legacy `category_code` in the matching sub-category of Knowledge & Files, and `receptionist_training` and `receptionist_setup` place it in the matching sub-category of AI Receptionist (e.g., `policies_and_info` from `receptionist_setup` goes to `ai_receptionist_policy`). A sent `new_category_code` wins. `category_code` keeps the value that you send.",
+            "example": "rules_page"
+          },
+          "evidence": {
+            "type": "object",
+            "nullable": true,
+            "description": "Where the rule came from, for example a conversation. Only an app token that acts for a staff member can set it; a staff token is ignored. Serialized size at most 4,096 bytes (e.g., {\"type\": \"conversation\", \"uid\": \"c8f2a1\", \"confidence\": 0.9}).",
+            "example": {
+              "type": "conversation",
+              "uid": "c8f2a1",
+              "confidence": 0.9
+            }
           }
         },
         "required": [
@@ -145,9 +184,50 @@
             "type": "string",
             "maxLength": 50,
             "description": "The code of the sub-category of the category tree, see `GET /v3/ai/business_rule_categories` (e.g., \"ai_receptionist_policy\"). Optional. It must match `category_code`: the legacy code that maps to it, or the same code. A pair that does not match returns 400. Without it, the service sets it from `category_code`: `client_handling` to `policies_and_info`, `lead_handling` to `ai_receptionist_policy`, `client_facing_bot_policies` to `knowledge_item` (with `load_mode` `search`), and a code of Reply to clients or Knowledge & Files to the same code."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The title of the rule, for example the name of a Knowledge & Files item (e.g., \"Parking\"). At most 255 characters. `null` removes it.",
+            "example": "Parking",
+            "nullable": true
+          },
+          "load_mode": {
+            "type": "string",
+            "enum": [
+              "always",
+              "search"
+            ],
+            "description": "The own load mode of the rule (e.g., \"always\", \"search\"). `null` removes it, so the rule loads `always`. A move to another category sets it to the load mode of the new category.",
+            "example": "search",
+            "nullable": true
+          },
+          "entry_point": {
+            "type": "string",
+            "enum": [
+              "api",
+              "rules_page",
+              "knowledge_page",
+              "bizai_chat",
+              "receptionist_training",
+              "receptionist_setup",
+              "setup_generation"
+            ],
+            "description": "Where the write comes from (e.g., \"rules_page\", \"bizai_chat\"). Optional. Without it the write counts as `api`. It sets `author_type` together with the token:\n\n* A staff token: `bizai_chat` and `receptionist_training` give `owner_via_ai`, any other value gives `owner`.\n* An app token of a vcita app that writes for the owner (aiagents): `receptionist_setup` gives `owner`; `rules_page`, `knowledge_page`, `bizai_chat` and `receptionist_training` give `owner_via_ai`; any other value gives `partner`.\n* Any other app token: `partner`.\n* `setup_generation`: `platform`.\n\nAn `owner` or `owner_via_ai` rule written with a staff member is confirmed: the response holds `confirmed_at`. `knowledge_page` places a legacy `category_code` in the matching sub-category of Knowledge & Files, and `receptionist_training` and `receptionist_setup` place it in the matching sub-category of AI Receptionist (e.g., `policies_and_info` from `receptionist_setup` goes to `ai_receptionist_policy`). A sent `new_category_code` wins. `category_code` keeps the value that you send.",
+            "example": "rules_page"
+          },
+          "evidence": {
+            "type": "object",
+            "nullable": true,
+            "description": "Where the rule came from, for example a conversation. Only an app token that acts for a staff member can set it; a staff token is ignored. Serialized size at most 4,096 bytes (e.g., {\"type\": \"conversation\", \"uid\": \"c8f2a1\", \"confidence\": 0.9}).",
+            "example": {
+              "type": "conversation",
+              "uid": "c8f2a1",
+              "confidence": 0.9
+            }
           }
         },
-        "description": "Only `category_code`, `content`, `status` and `sort_order` change. Other fields in the body are ignored."
+        "description": "Send only the fields to change. `category_code`, `new_category_code`, `content`, `status`, `sort_order`, `title` and `load_mode` change; `evidence` changes only for an app token. `author_type`, `entry_point` and `confirmed_at` are set again only when `content`, `title`, a category code or `load_mode` changes. Other fields in the body are ignored."
       },
       "BusinessRuleHistoryListResponseDto": {
         "type": "object",
@@ -273,7 +353,7 @@
       "post": {
         "operationId": "BusinessRulesController_createBulkImportJob",
         "summary": "Create a Business Rules Bulk Import",
-        "description": "## Overview\nCreate an async job to extract business rules from raw text using LLM. The system analyzes content, extracts rules, classifies by category, and deduplicates against existing rules.\n\n## Webhook Notification\nWhen the job completes, a webhook notification will be sent to subscribers of the `business_rules_bulk_import/completed` event. The webhook payload includes the complete list of created business rules.\n\n**To receive notifications:**\n1. Subscribe to the webhook event: `POST /platform/v1/webhook/subscribe` with `{\"event\": \"business_rules_bulk_import/completed\", \"target_url\": \"https://your-domain.com/webhook\"}`\n2. Your webhook will receive the job results including all created business rules\n\n**Webhook Payload Structure:**\n```json\n{\n  \"event\": \"business_rules_bulk_import/completed\",\n  \"data\": {\n    \"job_uid\": \"job-xxx\",\n    \"business_uid\": \"biz-xxx\",\n    \"status\": \"completed\",\n    \"business_rules\": [\n      {\n        \"uid\": \"br-xxx\",\n        \"content\": \"Rule content\",\n        \"category_code\": \"policies_and_info\",\n        \"status\": \"pending_approval\",\n        \"created_at\": \"2026-03-01T10:30:00.000Z\"\n      }\n    ],\n    \"created_rules\": 15,\n    \"skipped_duplicates\": 8\n  }\n}\n```\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
+        "description": "## Overview\nCreate an async job to extract business rules from raw text using LLM. The system analyzes content, extracts rules, classifies by category, and deduplicates against existing rules.\n\n## Webhook Notification\nThe job is `pending` in the response and moves to `processing` when the request goes out. When the job ends, the service sends the `business_rules_bulk_import/completed` webhook.\n\n**To receive notifications:** subscribe with `POST /platform/v1/webhook/subscribe` and `{\"event\": \"business_rules_bulk_import/completed\", \"target_url\": \"https://your-domain.com/webhook\"}`.\n\n**Completed job.** `business_rules` holds one item for each rule that the import found, in order:\n* A stored rule has its `uid`, the status `active`, `new_category_code`, `parent_category_code` and an empty `findings` array. It gets `author_type` `partner` and `entry_point` `partner_bulk_import`.\n* A rejected rule has `uid: null`, the status `rejected` and one finding: `bad_request` for a rule that fails the validation of `POST /v3/ai/business_rules`, or `duplicate_in_request` for a rule with the same content as an earlier rule of the import.\n\n```json\n{\n  \"event\": \"business_rules_bulk_import/completed\",\n  \"job_uid\": \"job-xxx\",\n  \"business_uid\": \"biz-xxx\",\n  \"staff_uid\": \"stf-xxx\",\n  \"status\": \"completed\",\n  \"business_rules\": [\n    {\n      \"uid\": \"br-xxx\",\n      \"category_code\": \"policies_and_info\",\n      \"content\": \"Rule content\",\n      \"status\": \"active\",\n      \"source\": \"system\",\n      \"new_category_code\": \"ai_receptionist_policy\",\n      \"parent_category_code\": \"ai_receptionist\",\n      \"findings\": []\n    },\n    {\n      \"uid\": null,\n      \"category_code\": \"faq\",\n      \"content\": \"\",\n      \"status\": \"rejected\",\n      \"source\": \"system\",\n      \"new_category_code\": null,\n      \"parent_category_code\": null,\n      \"findings\": [\n        {\n          \"code\": \"bad_request\",\n          \"message\": [\n            \"content should not be empty\"\n          ]\n        }\n      ]\n    }\n  ],\n  \"completed_at\": \"2026-03-01T10:30:00.000Z\"\n}\n```\n\n**Failed job.** The payload holds `error_message` and `error_code`: `GENERATION_FAILED` when the extraction fails, or `TIMED_OUT` when the job does not end within 35 minutes.\n\n```json\n{\n  \"event\": \"business_rules_bulk_import/completed\",\n  \"job_uid\": \"job-xxx\",\n  \"business_uid\": \"biz-xxx\",\n  \"staff_uid\": \"stf-xxx\",\n  \"status\": \"failed\",\n  \"error_message\": \"Bulk import timed out after 35 minutes\",\n  \"error_code\": \"TIMED_OUT\",\n  \"completed_at\": \"2026-03-01T11:05:00.000Z\"\n}\n```\n\nThe import sends no `business_rule/created` webhook for its rules.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -755,7 +835,7 @@
       "post": {
         "operationId": "BusinessRulesController_createBusinessRule",
         "summary": "Create a Business Rule",
-        "description": "## Overview\nCreate a new business rule for the authenticated business. The business comes from the token. `source` and `metadata` are stored only for an app token that acts for a staff member; a staff token gets `source: user` and `metadata: null`.\n\nThe rule must land in a sub-category of the catalog (`new_category_code`, sent or set from `category_code`). A sub-category that is not available to the business is accepted. Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, and lists the sub-categories that fit in `suggestions`. The response holds the stored code in `category_code`, the sub-category of the tree in `new_category_code` and its parent in `parent_category_code`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
+        "description": "## Overview\nCreate a new business rule for the authenticated business. The business comes from the token. `source` and `metadata` are stored only for an app token that acts for a staff member; a staff token gets `source: user` and `metadata: null`.\n\nThe rule must land in a sub-category of the catalog (`new_category_code`, sent or set from `category_code`). A sub-category that is not available to the business is accepted. Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, and lists the sub-categories that fit in `suggestions`. The response holds the stored code in `category_code`, the sub-category of the tree in `new_category_code` and its parent in `parent_category_code`.\n\n## Author and limits\n`author_type` and `entry_point` come from the token and the `entry_point` field, see `entry_point` below. A business that has the maximum number of rules gets 422 with the code `rule_limit_reached`.\n\n## Events and webhooks\nThe service writes the rule, a history row and an event in one transaction. Within about 10 seconds it publishes the `created` webhook (subscribe to `business_rule/created` with `POST /platform/v1/webhook/subscribe`). The webhook payload holds `event`, `business_uid` and `business_rule`: the rule as this API returns it, plus `deleted_at`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -868,6 +948,25 @@
                     {
                       "code": "forbidden",
                       "message": "This endpoint is available for staff tokens only"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable entity - the rule limit is reached. A business has at most 1,000 rules, and at most 100 active `always` rules in each top-level category. A `search` rule and an inactive rule do not count against the second limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "rule_limit_reached",
+                      "message": "The rule limit of 1000 is reached"
                     }
                   ]
                 }
@@ -1301,7 +1400,7 @@
       "put": {
         "operationId": "BusinessRulesController_updateBusinessRule",
         "summary": "Update a Business Rule",
-        "description": "## Overview\nUpdate a business rule of the authenticated business by UID. Only `category_code`, `new_category_code`, `content`, `status` and `sort_order` change; other fields in the body are ignored. A rule of another business returns 404.\n\nThe rule must land in a sub-category of the catalog (`new_category_code`, sent or set from `category_code`). A sub-category that is not available to the business is accepted. Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, and lists the sub-categories that fit in `suggestions`. The response holds the stored code in `category_code`, the sub-category of the tree in `new_category_code` and its parent in `parent_category_code`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
+        "description": "## Overview\nUpdate a business rule of the authenticated business by UID. Only `category_code`, `new_category_code`, `content`, `status` and `sort_order` change; other fields in the body are ignored. A rule of another business returns 404.\n\nThe rule must land in a sub-category of the catalog (`new_category_code`, sent or set from `category_code`). A sub-category that is not available to the business is accepted. Another code returns 400 with the code `category_not_available`. The error tells why in `reason` and `message`, and lists the sub-categories that fit in `suggestions`. The response holds the stored code in `category_code`, the sub-category of the tree in `new_category_code` and its parent in `parent_category_code`.\n\n## Author and limits\nA change of `content`, `title`, a category code or `load_mode` sets `author_type`, `entry_point` and `confirmed_at` again from the token and the `entry_point` field. A change of `status` or `sort_order` only keeps them. A change that adds an active `always` rule to a full top-level category returns 422 with the code `rule_limit_reached`.\n\n## Events and webhooks\nThe service writes the rule, a history row and an event in one transaction. Within about 10 seconds it publishes the `updated` webhook (subscribe to `business_rule/updated` with `POST /platform/v1/webhook/subscribe`). The webhook payload holds `event`, `business_uid` and `business_rule`: the rule as this API returns it, plus `deleted_at`.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
         "parameters": [
           {
             "name": "uid",
@@ -1448,6 +1547,25 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Unprocessable entity - the rule limit is reached. A business has at most 1,000 rules, and at most 100 active `always` rules in each top-level category. A `search` rule and an inactive rule do not count against the second limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "rule_limit_reached",
+                      "message": "The rule limit of 1000 is reached"
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -1462,7 +1580,7 @@
       "delete": {
         "operationId": "BusinessRulesController_deleteBusinessRule",
         "summary": "Delete a Business Rule",
-        "description": "## Overview\nDelete a business rule of the authenticated business by UID. The response holds the deleted rule. A rule of another business returns 404.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
+        "description": "## Overview\nDelete a business rule of the authenticated business by UID. The delete is soft: the service sets `deleted_at` and keeps the row. After the delete, a GET, a list, an update and a second delete do not find the rule (404). The response holds the rule as it was before the delete. A rule of another business returns 404.\n\n## Events and webhooks\nThe service writes the rule, a history row and an event in one transaction. Within about 10 seconds it publishes the `deleted` webhook (subscribe to `business_rule/deleted` with `POST /platform/v1/webhook/subscribe`). The webhook payload holds `event`, `business_uid` and `business_rule`: the rule as this API returns it, plus `deleted_at`. `deleted_at` holds the time of the delete.\n\nAvailable for **Staff** tokens with `account.settings.manage`.",
         "parameters": [
           {
             "name": "uid",
