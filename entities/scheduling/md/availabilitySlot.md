@@ -10,6 +10,15 @@ Represents a time window and the entities available for booking within it.
 | end | End date and time of the availability slot | string | Yes |
 | available_entities | List of available entities for this time slot | array of objects | Yes |
 
+### Available Entities Properties
+
+| Name | Description | Type | Required |
+| --- | --- | --- | --- |
+| entity_uid | Unique identifier of the entity | string | Yes |
+| entity_type | Type of the entity | string (enum: `staff`, `resource`) | Yes |
+| group_entity_type | Type of the group this entity belongs to | string (enum: `staff`, `resource_type`) |  |
+| group_entity_uid | Unique identifier of the group this entity belongs to (optional) | string |  |
+
 ## Example
 
 JSON
