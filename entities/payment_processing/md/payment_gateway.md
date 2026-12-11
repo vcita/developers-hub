@@ -10,18 +10,32 @@ Metadata for a payment gateway integration, including locales, supported regions
 | gateway_name | The unique name of the payment gateway initialized when the owning app was created, provided as the name parameter to the App Creation API. | string |  |
 | app_code_name | The unique code name of the pre-created gateway's app, created via the API- Creates an app, https://api.vcita.biz/platform/v1/apps | string | Yes |
 | gateway_logo_url | The URL to the logo of the gateway. | string | Yes |
-| default_locale | Specifies the fallback locale for the gateway's textual content. If a translation or string is missing, this locale will be used by default. | string (enum: `en`, `fr`, `de`, `it`, `pl`, `pt`, `es`, `nl`, `he`, `en_gb`) | Yes |
+| default_locale | Specifies the fallback locale for the gateway's textual content. If a translation or string is missing, this locale will be used by default. | string (enum: `en`, `fr`, `de`, `it`, `pl`, `pt`, `es`, `nl`, `he`, `en_gb`, `lv`) | Yes |
 | gateway_type | Integration type: a payment service provider (e.g., Stripe, Square) that enables merchants to process multiple payment methods, or a digital wallet (e.g., PayPal, Google Pay) that allows consumers to store and use payment credentials | string (enum: `digital_wallet`, `payments_provider`) | Yes |
 | status | Indicates the current status of the payment gateway: 'active' (available for use), 'disabled' (not available for use), or 'deprecated' (still available but not recommended for new integrations) | string (enum: `active`, `disabled`, `deprecated`) | Yes |
 | created_at | The date and time the payment gateway was created. | string |  |
 | updated_at | The date and time the payment gateway was last updated. | string |  |
-| main_gateway_benefits | A clear 3-4 bullet list highlighting the unique features and value of the gateway, aimed at encouraging merchants to connect with it. This information is stored per locale. | array of objects | Yes |
-| brief_benefit_highlights | A brief, 2-4 word version of the gateway benefits, tailored for compact displays or mobile interfaces. This information is stored per locale. | array of objects | Yes |
+| main_gateway_benefits | A clear 3-4 bullet list highlighting the unique features and value of the gateway, aimed at encouraging merchants to connect with it. This information is stored per locale. May be an empty array if no benefits are configured. | array of objects | Yes |
+| brief_benefit_highlights | A brief, 2-4 word version of the gateway benefits, tailored for compact displays or mobile interfaces. This information is stored per locale. May be an empty array if no highlights are configured. | array of objects | Yes |
 | supported_countries | A list of countries supported by the payment gateway, represented using ISO 3166-1 alpha-2 country codes. | array of strings | Yes |
 | supported_currencies | A list of currencies supported by the payment gateway, represented using ISO 4217 format. | array of strings | Yes |
-| minimum_charge_amount | The minimum value that can be charged using the payment gateway. | number |  |
+| minimum_charge_amount | The minimum value that can be charged using the payment gateway. May be returned as a string or number depending on the gateway configuration. | string,number,null |  |
 | payment_methods | The payment methods supported by the gateway. | object | Yes |
 | processing_features | The features the payment gateway supports and their current state (enabled/disabled). | object | Yes |
+
+### Main Gateway Benefits Properties
+
+| Name | Description | Type | Required |
+| --- | --- | --- | --- |
+| locale | The locale of the texts in this entry. | string (enum: `en`, `fr`, `de`, `it`, `pl`, `pt`, `es`, `nl`, `he`, `en_gb`, `lv`) | Yes |
+| benefits | A list of benefits in the specified locale. | array of strings | Yes |
+
+### Brief Benefit Highlights Properties
+
+| Name | Description | Type | Required |
+| --- | --- | --- | --- |
+| locale | The locale of the texts in this entry. | string (enum: `en`, `fr`, `de`, `it`, `pl`, `pt`, `es`, `nl`, `he`, `en_gb`, `lv`) | Yes |
+| highlights | A list of short benefit highlights in the specified locale. | array of strings | Yes |
 
 ### Payment Methods Properties
 

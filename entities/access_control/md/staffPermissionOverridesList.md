@@ -6,10 +6,17 @@ An entity holding the list of permissions that override the default permissions 
 
 | Name | Description | Type | Required |
 | --- | --- | --- | --- |
-| staff_uid |  | string | Yes |
+| staff_uid | The unique identifier (UID) of the staff member that the permission overrides apply to | string | Yes |
 | permissions | An entity holding the list of permissions that override the default permissions of the BusinessRole assigned to the staff member. When empty, role defaults are assigned to the user. | array of objects | Yes |
 | created_at | Date the BusinessRole was created | string | Yes |
 | updated_at | Date the BuinsessRole was last updated | string | Yes |
+
+### Permissions Properties
+
+| Name | Description | Type | Required |
+| --- | --- | --- | --- |
+| key | The unique identifier (UID) of the Permission | string |  |
+| state | an enum value of 'allow', 'deny'. Note, when updating the field to 'inherit' the overide is removed and the default permission from the BusinessRole is used | string (enum: `allow`, `deny`) |  |
 
 ## Example
 

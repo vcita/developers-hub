@@ -7,7 +7,6 @@ A role is a named set of default permissions for a business account. For example
 | Name | Description | Type | Required |
 | --- | --- | --- | --- |
 | uid | The unique identifier (UID) of the BusinessRole | string | Yes |
-| business_uid | The unique identifier (UID) of the business account | string | Yes |
 | code | A unique readable code for the role | string |  |
 | name | The role name as it's presented in the UI. By default, it will be assigned from the original permission, but can be overridden for a specific business | string | Yes |
 | description | The role description as it’s presented in the UI. By default, it will be assigned from the original permission, but can be overridden for a specific business | string | Yes |
@@ -15,6 +14,13 @@ A role is a named set of default permissions for a business account. For example
 | is_editable | A flag to indicate if the role can be edited by the business. By default, system roles are not editable | boolean |  |
 | created_at | Date the BusinessRole was created | string | Yes |
 | updated_at | Date the BusinessRole was last updated | string | Yes |
+
+### Permissions Properties
+
+| Name | Description | Type | Required |
+| --- | --- | --- | --- |
+| key | The unique identifier (UID) of the Permission | string |  |
+| allow | A flag indicating if this permission is by default assigned to the role | boolean |  |
 
 ## Example
 
@@ -34,19 +40,11 @@ JSON
       "allow": true
     },
     {
-      "key": "payments.invoices.import",
+      "key": "payments.manage",
       "allow": true
     },
     {
-      "key": "payments.invoices.view",
-      "allow": true
-    },
-    {
-      "key": "payments.invoices.delete",
-      "allow": true
-    },
-    {
-      "key": "payments.invoices.create",
+      "key": "reports.manage",
       "allow": true
     }
   ],
