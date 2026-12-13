@@ -94,6 +94,124 @@
       "readOnly": true,
       "description": "Pre-signed S3 URL for the thumbnail scaled to 150px height, with width following the source's aspect ratio (never upscaled). Available for images and, as a poster frame, for videos, after successful processing. Null for other file types or pending uploads (e.g., \"https://s3.amazonaws.com/files-bucket/path/to/thumb_150.jpg?signature=...\")."
     },
+    "ai_content": {
+      "type": "object",
+      "nullable": true,
+      "readOnly": true,
+      "description": "The AI scan result of the file: what the file is, a short summary and, on request, its full text. Returned to staff tokens only, when the AI file scan is on for the business; never to clients. Null when the file has no scan. `content` is added only with `include=ai_content.content` (e.g., {\"status\": \"done\", \"document_type\": \"receipt\"} or null).",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "done",
+            "skipped",
+            "failed"
+          ],
+          "readOnly": true,
+          "description": "State of the scan. **pending**: the scan is in progress. **done**: the file was read. **skipped**: the file was not read, see `error_code`. **failed**: the scan failed after a retry (e.g., \"done\", \"skipped\")."
+        },
+        "depth": {
+          "type": "string",
+          "enum": [
+            "deep",
+            "brief"
+          ],
+          "readOnly": true,
+          "description": "How much of the file was read. **deep**: the whole file. **brief**: only its first part, because the file is over a read limit, the model stopped at its output limit, or the file is a spreadsheet (only the first 1,000 rows of each sheet are read) (e.g., \"deep\", \"brief\")."
+        },
+        "document_type": {
+          "type": "string",
+          "enum": [
+            "photo",
+            "screenshot",
+            "tax_document",
+            "bank_statement",
+            "resume",
+            "intake_form",
+            "medical_insurance",
+            "medical_record",
+            "contract",
+            "payment_confirmation",
+            "receipt",
+            "invoice",
+            "estimate",
+            "letter",
+            "report",
+            "drawing",
+            "certificate",
+            "government_id",
+            "price_list",
+            "contact_list",
+            "spreadsheet",
+            "other"
+          ],
+          "readOnly": true,
+          "description": "What the file is (e.g., \"receipt\", \"contract\", \"photo\")."
+        },
+        "title": {
+          "type": "string",
+          "readOnly": true,
+          "description": "A short title of the file in the business language, at most 80 characters (e.g., \"Pharmacy receipt from Green Leaf Pharmacy, total USD 45.09\")."
+        },
+        "summary": {
+          "type": "string",
+          "readOnly": true,
+          "description": "One or two sentences about the file and its main facts, in the business language (e.g., \"Receipt from Green Leaf Pharmacy dated 2026-11-18. Total USD 45.09, paid by VISA card ending 4417.\")."
+        },
+        "language": {
+          "type": "string",
+          "readOnly": true,
+          "description": "ISO 639-1 code of the file's main language, or `none` when the file has no text (e.g., \"en\", \"he\", \"none\")."
+        },
+        "sensitive": {
+          "type": "array",
+          "readOnly": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "pii",
+              "health",
+              "financial",
+              "government_id",
+              "payment_card"
+            ]
+          },
+          "description": "Kinds of sensitive data that the file holds (e.g., [\"health\", \"payment_card\"])."
+        },
+        "content": {
+          "type": "string",
+          "readOnly": true,
+          "description": "The full text of the file, up to 200,000 characters, with card, bank account and government ID numbers masked to their last 4 digits. For PDF, Word, Excel and image files it is a model transcription, so an amount, an ID or a date can differ from the file. For text and CSV files it is the exact text. Returned only with `include=ai_content.content` on a single file (e.g., \"GREEN LEAF PHARMACY\\n220 Main St ...\")."
+        },
+        "error_code": {
+          "type": "string",
+          "readOnly": true,
+          "nullable": true,
+          "description": "Why the file was skipped or failed: unsupported_type, image_too_small, file_too_large, unreadable_file, no_readable_content, feature_disabled, scan_failed (e.g., \"unsupported_type\" or null)."
+        },
+        "scanned_at": {
+          "type": "string",
+          "format": "date-time",
+          "readOnly": true,
+          "nullable": true,
+          "description": "When the scan result was saved (e.g., \"2026-11-30T15:18:30.000Z\" or null)."
+        }
+      },
+      "example": {
+        "status": "done",
+        "depth": "deep",
+        "document_type": "receipt",
+        "title": "Pharmacy receipt from Green Leaf Pharmacy, total USD 45.09",
+        "summary": "Receipt from Green Leaf Pharmacy dated 2026-11-18. Total USD 45.09, paid by VISA card ending 4417.",
+        "language": "en",
+        "sensitive": [
+          "payment_card"
+        ],
+        "content": "GREEN LEAF PHARMACY\n220 Main St, Springfield\n2026-11-18 14:32\nIbuprofen 200mg x1  12.99\nVitamin D3 x2  28.00\nSUBTOTAL  40.99\nTAX  4.10\nTOTAL USD  45.09\nVISA **** 4417",
+        "scanned_at": "2026-11-30T15:18:30.000Z"
+      }
+    },
     "created_by": {
       "type": "string",
       "enum": ["staff", "client"],
