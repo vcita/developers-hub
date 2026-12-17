@@ -8,7 +8,8 @@
       "sourceFiles": [
         "widget_configurations.json",
         "ai_chat_configurations.json",
-        "ai_receptionist_conversations.json"
+        "ai_receptionist_conversations.json",
+        "web_presence_actions.json"
       ],
       "pathNormalizations": [],
       "pathConflicts": [],
@@ -30,10 +31,19 @@
             "merged",
             "ai_receptionist_conversations.json"
           ]
+        },
+        {
+          "type": "schema",
+          "name": "ErrorResponse",
+          "resolution": "Renamed to ErrorResponse_web_presence_actions",
+          "files": [
+            "merged",
+            "web_presence_actions.json"
+          ]
         }
       ],
-      "totalPaths": 5,
-      "totalComponents": 17
+      "totalPaths": 7,
+      "totalComponents": 22
     }
   },
   "servers": [
@@ -3807,6 +3817,730 @@
           }
         ]
       }
+    },
+    "/business/web_presence/v2/actions": {
+      "get": {
+        "tags": [
+          "Client Portal Actions"
+        ],
+        "operationId": "listClientPortalActions",
+        "summary": "List client portal actions",
+        "description": "Returns the action buttons of the authenticated business. Available for **Staff tokens**. Only the business owner, or a staff member with access to Settings or to Online Presence, can call it.\n\n- Send `context=client_portal` to get the client portal actions in the order that clients see them.\n- An action with `active: false` is in the list, and clients do not see it.",
+        "parameters": [
+          {
+            "name": "context",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "client_portal"
+              ]
+            },
+            "description": "The surface of the actions. With `client_portal`, the response has the client portal actions, sorted by `position`. Without it, the response has all the actions of the business and is not sorted (e.g., \"client_portal\")."
+          },
+          {
+            "name": "available_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "true returns only the actions that the plan of the business allows: `schedule` needs the `online_scheduling` feature, and `pay` and `package` need the `payments_module` feature (e.g., true, false)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The actions of the business.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "success": {
+                          "type": "boolean",
+                          "description": "Indicates whether the API request was successful (true) or failed (false)."
+                        },
+                        "data": {
+                          "type": "object",
+                          "description": "The response payload. Present on successful responses (success: true)."
+                        },
+                        "error": {
+                          "type": "string",
+                          "description": "Error message for simple error responses. Used in some legacy endpoints."
+                        },
+                        "errors": {
+                          "type": "array",
+                          "description": "Array of error objects for detailed error responses. Present on error responses (success: false).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "description": "Machine-readable error code (e.g., 'already_exists', 'invalid', 'not_found')."
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Human-readable error message."
+                              },
+                              "field": {
+                                "type": "string",
+                                "description": "The field that caused the error (for validation errors)."
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "success"
+                      ],
+                      "description": "Generic wrapper object for API responses. Success responses contain 'data', while error responses contain 'errors' array or 'error' string."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ClientPortalAction"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "uid": "k3v9x2m7q1w8e5r4",
+                      "name": "document",
+                      "icon": "doc",
+                      "title": "Upload Tax Documents",
+                      "description": "Send us your forms",
+                      "rich_title": "Upload Tax Documents",
+                      "rich_description": "Send us your forms",
+                      "active": true,
+                      "position": 0,
+                      "image": null,
+                      "button_type": "button",
+                      "config": {},
+                      "options": {},
+                      "action_background_color": null,
+                      "action_text_color": null,
+                      "default_brand": true,
+                      "button_text": "Upload",
+                      "missing_info": false,
+                      "context": "client_portal"
+                    },
+                    {
+                      "uid": "p8d4s6f1g7h2j9k3",
+                      "name": "link",
+                      "icon": "link",
+                      "title": "Check Your Refund Status",
+                      "description": null,
+                      "rich_title": "Check Your Refund Status",
+                      "rich_description": "",
+                      "active": true,
+                      "position": 1,
+                      "image": null,
+                      "button_type": "button",
+                      "config": {
+                        "url": "https://www.irs.gov/refunds",
+                        "new_tab": true,
+                        "link_url": "https://www.irs.gov/refunds"
+                      },
+                      "options": {
+                        "url": "https://www.irs.gov/refunds",
+                        "new_tab": true,
+                        "link_url": "https://www.irs.gov/refunds"
+                      },
+                      "action_background_color": null,
+                      "action_text_color": null,
+                      "default_brand": true,
+                      "button_text": null,
+                      "missing_info": false,
+                      "context": "client_portal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized. The token is missing or not valid, or the staff member has no permission to manage the client portal actions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Unauthorized"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WebPresenceActions": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Client Portal Actions"
+        ],
+        "operationId": "createClientPortalAction",
+        "summary": "Add a client portal action",
+        "description": "Adds an action button to the client portal of the authenticated business. Available for **Staff tokens**. Only the business owner, or a staff member with access to Settings or to Online Presence, can call it.\n\n- The API does not move the other actions. To add the action at the end, send the highest current `position` plus 1.\n- The portal can hold more than one action of the same `name`.\n- The API does not check the plan features of the business. For example, it adds a `pay` action for a business without the `payments_module` feature, and clients cannot use that action.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClientPortalActionRequest"
+              },
+              "example": {
+                "context": "client_portal",
+                "name": "link",
+                "title": "Check Your Refund Status",
+                "icon": "link",
+                "position": 1,
+                "config": {
+                  "url": "https://www.irs.gov/refunds",
+                  "new_tab": true
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "success": {
+                          "type": "boolean",
+                          "description": "Indicates whether the API request was successful (true) or failed (false)."
+                        },
+                        "data": {
+                          "type": "object",
+                          "description": "The response payload. Present on successful responses (success: true)."
+                        },
+                        "error": {
+                          "type": "string",
+                          "description": "Error message for simple error responses. Used in some legacy endpoints."
+                        },
+                        "errors": {
+                          "type": "array",
+                          "description": "Array of error objects for detailed error responses. Present on error responses (success: false).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "description": "Machine-readable error code (e.g., 'already_exists', 'invalid', 'not_found')."
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Human-readable error message."
+                              },
+                              "field": {
+                                "type": "string",
+                                "description": "The field that caused the error (for validation errors)."
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "success"
+                      ],
+                      "description": "Generic wrapper object for API responses. Success responses contain 'data', while error responses contain 'errors' array or 'error' string."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ClientPortalAction"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "p8d4s6f1g7h2j9k3",
+                    "name": "link",
+                    "icon": "link",
+                    "title": "Check Your Refund Status",
+                    "description": null,
+                    "rich_title": "Check Your Refund Status",
+                    "rich_description": "",
+                    "active": true,
+                    "position": 1,
+                    "image": null,
+                    "button_type": "button",
+                    "config": {
+                      "url": "https://www.irs.gov/refunds",
+                      "new_tab": true,
+                      "link_url": "https://www.irs.gov/refunds"
+                    },
+                    "options": {
+                      "url": "https://www.irs.gov/refunds",
+                      "new_tab": true,
+                      "link_url": "https://www.irs.gov/refunds"
+                    },
+                    "action_background_color": null,
+                    "action_text_color": null,
+                    "default_brand": true,
+                    "button_text": null,
+                    "missing_info": false,
+                    "context": "client_portal"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized. The token is missing or not valid, or the staff member has no permission to manage the client portal actions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Unauthorized"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity. A required field is missing, too long or not valid. `field` holds the names of the fields, joined with a comma: `context`, `context_invalid`, `name`, `position`, `title`, `icon`, `title_too_long`, `description_too_long`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "field": "title,icon",
+                      "message": "Fields are missing or invalid"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WebPresenceActions": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Client Portal Actions"
+        ],
+        "operationId": "reorderClientPortalActions",
+        "summary": "Reorder client portal actions",
+        "description": "Sets the order of the action buttons. Available for **Staff tokens**. Only the business owner, or a staff member with access to Settings or to Online Presence, can call it.\n\n- The first action in `actions` gets `position` 0, the second gets 1, and so on.\n- Send every client portal action. An action that is not in `actions` keeps its old `position`, so two actions can have the same position.\n- The API moves the actions one by one. When a UID is not an action of the business, the API stops with a 422, and the actions before that UID already have their new position.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderClientPortalActionsRequest"
+              },
+              "example": {
+                "actions": [
+                  {
+                    "uid": "p8d4s6f1g7h2j9k3"
+                  },
+                  {
+                    "uid": "k3v9x2m7q1w8e5r4"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The actions in their new order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "success": {
+                          "type": "boolean",
+                          "description": "Indicates whether the API request was successful (true) or failed (false)."
+                        },
+                        "data": {
+                          "type": "object",
+                          "description": "The response payload. Present on successful responses (success: true)."
+                        },
+                        "error": {
+                          "type": "string",
+                          "description": "Error message for simple error responses. Used in some legacy endpoints."
+                        },
+                        "errors": {
+                          "type": "array",
+                          "description": "Array of error objects for detailed error responses. Present on error responses (success: false).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "description": "Machine-readable error code (e.g., 'already_exists', 'invalid', 'not_found')."
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Human-readable error message."
+                              },
+                              "field": {
+                                "type": "string",
+                                "description": "The field that caused the error (for validation errors)."
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "success"
+                      ],
+                      "description": "Generic wrapper object for API responses. Success responses contain 'data', while error responses contain 'errors' array or 'error' string."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ClientPortalAction"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "uid": "p8d4s6f1g7h2j9k3",
+                      "name": "link",
+                      "icon": "link",
+                      "title": "Check Your Refund Status",
+                      "description": null,
+                      "rich_title": "Check Your Refund Status",
+                      "rich_description": "",
+                      "active": true,
+                      "position": 0,
+                      "image": null,
+                      "button_type": "button",
+                      "config": {
+                        "url": "https://www.irs.gov/refunds",
+                        "new_tab": true,
+                        "link_url": "https://www.irs.gov/refunds"
+                      },
+                      "options": {
+                        "url": "https://www.irs.gov/refunds",
+                        "new_tab": true,
+                        "link_url": "https://www.irs.gov/refunds"
+                      },
+                      "action_background_color": null,
+                      "action_text_color": null,
+                      "default_brand": true,
+                      "button_text": null,
+                      "missing_info": false,
+                      "context": "client_portal"
+                    },
+                    {
+                      "uid": "k3v9x2m7q1w8e5r4",
+                      "name": "document",
+                      "icon": "doc",
+                      "title": "Upload Tax Documents",
+                      "description": "Send us your forms",
+                      "rich_title": "Upload Tax Documents",
+                      "rich_description": "Send us your forms",
+                      "active": true,
+                      "position": 1,
+                      "image": null,
+                      "button_type": "button",
+                      "config": {},
+                      "options": {},
+                      "action_background_color": null,
+                      "action_text_color": null,
+                      "default_brand": true,
+                      "button_text": "Upload",
+                      "missing_info": false,
+                      "context": "client_portal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized. The token is missing or not valid, or the staff member has no permission to manage the client portal actions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Unauthorized"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity. A UID in `actions` is not an action of the business.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "field": "action_uid",
+                      "message": "This action doesn't exist"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WebPresenceActions": []
+          }
+        ]
+      }
+    },
+    "/business/web_presence/v2/actions/{uid}": {
+      "put": {
+        "tags": [
+          "Client Portal Actions"
+        ],
+        "operationId": "updateClientPortalAction",
+        "summary": "Update a client portal action",
+        "description": "Updates one action button: its title, description, button text, icon, on/off state or `config`. Available for **Staff tokens**. Only the business owner, or a staff member with access to Settings or to Online Presence, can call it.\n\n- Every update must send `title`, `icon` and `position`, also when they do not change.\n- The API keeps a field that you leave out, except `config`: when you send `config`, it replaces the whole stored `config`.\n- The type (`name`) and the `context` of an action cannot change. The API ignores them.\n- To move an action, use the reorder endpoint. A new `position` here does not move the other actions.",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "UID of the action (e.g., \"k3v9x2m7q1w8e5r4\")."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateClientPortalActionRequest"
+              },
+              "example": {
+                "title": "Upload Tax Documents",
+                "icon": "doc",
+                "position": 0,
+                "active": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "success": {
+                          "type": "boolean",
+                          "description": "Indicates whether the API request was successful (true) or failed (false)."
+                        },
+                        "data": {
+                          "type": "object",
+                          "description": "The response payload. Present on successful responses (success: true)."
+                        },
+                        "error": {
+                          "type": "string",
+                          "description": "Error message for simple error responses. Used in some legacy endpoints."
+                        },
+                        "errors": {
+                          "type": "array",
+                          "description": "Array of error objects for detailed error responses. Present on error responses (success: false).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "description": "Machine-readable error code (e.g., 'already_exists', 'invalid', 'not_found')."
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Human-readable error message."
+                              },
+                              "field": {
+                                "type": "string",
+                                "description": "The field that caused the error (for validation errors)."
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "success"
+                      ],
+                      "description": "Generic wrapper object for API responses. Success responses contain 'data', while error responses contain 'errors' array or 'error' string."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ClientPortalAction"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "uid": "k3v9x2m7q1w8e5r4",
+                    "name": "document",
+                    "icon": "doc",
+                    "title": "Upload Tax Documents",
+                    "description": "Send us your forms",
+                    "rich_title": "Upload Tax Documents",
+                    "rich_description": "Send us your forms",
+                    "active": false,
+                    "position": 0,
+                    "image": null,
+                    "button_type": "button",
+                    "config": {},
+                    "options": {},
+                    "action_background_color": null,
+                    "action_text_color": null,
+                    "default_brand": true,
+                    "button_text": "Upload",
+                    "missing_info": false,
+                    "context": "client_portal"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized. The token is missing or not valid, or the staff member has no permission to manage the client portal actions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Unauthorized"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity. A required field is missing or too long (`position`, `title`, `icon`, `title_too_long`, `description_too_long`), or `uid` is not an action of the business (`action_uid`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "field": "action_uid",
+                      "message": "This action doesn't exist"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "WebPresenceActions": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5228,6 +5962,417 @@
             }
           }
         }
+      },
+      "ClientPortalAction": {
+        "type": "object",
+        "description": "One action button of the client portal.",
+        "properties": {
+          "uid": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Unique identifier of the action (e.g., \"k3v9x2m7q1w8e5r4\")."
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "pay",
+              "contact",
+              "document",
+              "package",
+              "call",
+              "googlemaps",
+              "text",
+              "link",
+              "youtube",
+              "vimeo",
+              "dailymotion",
+              "instagram",
+              "facebook",
+              "twitter"
+            ],
+            "description": "Action type. Client portal editor labels: `schedule` = Schedule now, `pay` = Make a payment, `contact` = Contact us, `document` = Send a document, `package` = Purchase package, `call` = Call, `googlemaps` = Map, `text` = Content, `link` = Link, `twitter` = X (e.g., \"schedule\", \"link\")."
+          },
+          "icon": {
+            "type": "string",
+            "nullable": true,
+            "description": "Icon name (e.g., \"calendarday\", \"link\")."
+          },
+          "title": {
+            "type": "string",
+            "description": "Title of the action, as stored. In a `call` or `googlemaps` action it can hold the marker `<phone>` or `<address>` (e.g., \"Upload Tax Documents\")."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "Line under the title, as stored (e.g., \"Send us your forms\" or null)."
+          },
+          "rich_title": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The title as clients see it: a `<phone>` or `<address>` marker is replaced with the real phone or address (e.g., \"Call us at 212-555-0123\")."
+          },
+          "rich_description": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The description as clients see it, with the same marker replacement. Empty when there is no description (e.g., \"Send us your forms\", \"\")."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "true when clients see the action (e.g., true, false)."
+          },
+          "position": {
+            "type": "integer",
+            "description": "Order in the portal, 0 first (e.g., 0, 1, 2)."
+          },
+          "image": {
+            "type": "string",
+            "nullable": true,
+            "description": "Image of the action. The API requires it when `button_type` is `image`, except for the `googlemaps`, `youtube`, `vimeo` and `dailymotion` types (e.g., null)."
+          },
+          "button_type": {
+            "type": "string",
+            "description": "Look of the action. The default is `button` (e.g., \"button\", \"image\")."
+          },
+          "config": {
+            "type": "object",
+            "description": "Type-specific settings, as stored (e.g., {\"url\": \"https://www.irs.gov/refunds\", \"new_tab\": true}).",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Target URL of a `link` action (e.g., \"https://www.irs.gov/refunds\")."
+              },
+              "new_tab": {
+                "type": "boolean",
+                "description": "For `link`: open the URL in a new tab (e.g., true, false)."
+              },
+              "business_default": {
+                "type": "boolean",
+                "description": "For `call` and `googlemaps`: use the phone or the address of the business in place of `phone` or `address` (e.g., true, false)."
+              },
+              "phone": {
+                "type": "string",
+                "description": "Phone number of a `call` action. Used when `business_default` is not true (e.g., \"+12125550123\")."
+              },
+              "address": {
+                "type": "string",
+                "description": "Full address of a `googlemaps` action. Used when `business_default` is not true (e.g., \"350 Fifth Avenue, New York, NY\")."
+              },
+              "video_url": {
+                "type": "string",
+                "description": "Video URL of a `youtube`, `vimeo` or `dailymotion` action (e.g., \"https://www.youtube.com/watch?v=dQw4w9WgXcQ\")."
+              },
+              "username": {
+                "type": "string",
+                "description": "Account username of an `instagram`, `facebook` or `twitter` action (e.g., \"acmetax\")."
+              },
+              "text": {
+                "type": "string",
+                "description": "The content that clients see in a `text` action (e.g., \"Our office is closed on Sundays\")."
+              }
+            },
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "options": {
+            "type": "object",
+            "readOnly": true,
+            "additionalProperties": true,
+            "description": "The settings with the values that the server adds for the client portal: `link_url` for a link, `video_id` for a video, `call_phone` and `display_phone` for a call, `map_address` for a map (e.g., {\"url\": \"https://www.irs.gov/refunds\", \"link_url\": \"https://www.irs.gov/refunds\"})."
+          },
+          "action_background_color": {
+            "type": "string",
+            "nullable": true,
+            "description": "Background color of the action (e.g., \"#0075CD\" or null)."
+          },
+          "action_text_color": {
+            "type": "string",
+            "nullable": true,
+            "description": "Text color of the action (e.g., \"#FFFFFF\" or null)."
+          },
+          "default_brand": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Style flag that the client portal editor stores. The default is true (e.g., true, false)."
+          },
+          "button_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "Text on the button (e.g., \"Upload\" or null)."
+          },
+          "missing_info": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "true when the action cannot work yet: a `call` action and the business has no phone, a `schedule` action and the services setup is not done, or a `pay` action and the payments setup is not done (e.g., true, false)."
+          },
+          "context": {
+            "type": "string",
+            "description": "The surface of the action (e.g., \"client_portal\")."
+          }
+        },
+        "example": {
+          "uid": "k3v9x2m7q1w8e5r4",
+          "name": "document",
+          "icon": "doc",
+          "title": "Upload Tax Documents",
+          "description": "Send us your forms",
+          "rich_title": "Upload Tax Documents",
+          "rich_description": "Send us your forms",
+          "active": true,
+          "position": 0,
+          "image": null,
+          "button_type": "button",
+          "config": {},
+          "options": {},
+          "action_background_color": null,
+          "action_text_color": null,
+          "default_brand": true,
+          "button_text": "Upload",
+          "missing_info": false,
+          "context": "client_portal"
+        }
+      },
+      "CreateClientPortalActionRequest": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "string",
+            "enum": [
+              "client_portal"
+            ],
+            "description": "The surface of the action. Always `client_portal` (e.g., \"client_portal\")."
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "pay",
+              "contact",
+              "document",
+              "package",
+              "call",
+              "googlemaps",
+              "text",
+              "link",
+              "youtube",
+              "vimeo",
+              "dailymotion",
+              "instagram",
+              "facebook",
+              "twitter"
+            ],
+            "description": "Action type. It cannot change later. The API does not validate the value, so send one of the listed types (e.g., \"document\", \"link\")."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Title that clients see. The API removes a `<phone>` or `<address>` marker from the text that you send (e.g., \"Upload Tax Documents\")."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon name, as the client portal editor stores it. The editor defaults are: schedule `calendarday`, pay `creditcard`, contact `mail`, document `doc`, package `package`, call `phone`, googlemaps `pin`, text `doc`, link `link`, youtube, vimeo and dailymotion `circlectrlplay`, instagram `instagram`, facebook `Facebook`, twitter `Twitter` (e.g., \"doc\", \"link\")."
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Place in the list, 0 first (e.g., 0, 1, 2)."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Line under the title (e.g., \"Send us your forms\")."
+          },
+          "button_text": {
+            "type": "string",
+            "description": "Text on the button (e.g., \"Upload\")."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "true shows the action to clients, false hides it (e.g., true, false)."
+          },
+          "config": {
+            "type": "object",
+            "description": "Type-specific settings. Send the keys that the type needs: `url` for `link`, `video_url` for a video type, `username` for a social type, `text` for `text`, and `phone` or `address` for `call` or `googlemaps` when `business_default` is not true (e.g., {\"url\": \"https://www.irs.gov/refunds\", \"new_tab\": true}).",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Target URL of a `link` action (e.g., \"https://www.irs.gov/refunds\")."
+              },
+              "new_tab": {
+                "type": "boolean",
+                "description": "For `link`: open the URL in a new tab (e.g., true, false)."
+              },
+              "business_default": {
+                "type": "boolean",
+                "description": "For `call` and `googlemaps`: use the phone or the address of the business in place of `phone` or `address` (e.g., true, false)."
+              },
+              "phone": {
+                "type": "string",
+                "description": "Phone number of a `call` action. Used when `business_default` is not true (e.g., \"+12125550123\")."
+              },
+              "address": {
+                "type": "string",
+                "description": "Full address of a `googlemaps` action. Used when `business_default` is not true (e.g., \"350 Fifth Avenue, New York, NY\")."
+              },
+              "video_url": {
+                "type": "string",
+                "description": "Video URL of a `youtube`, `vimeo` or `dailymotion` action (e.g., \"https://www.youtube.com/watch?v=dQw4w9WgXcQ\")."
+              },
+              "username": {
+                "type": "string",
+                "description": "Account username of an `instagram`, `facebook` or `twitter` action (e.g., \"acmetax\")."
+              },
+              "text": {
+                "type": "string",
+                "description": "The content that clients see in a `text` action (e.g., \"Our office is closed on Sundays\")."
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "context",
+          "name",
+          "title",
+          "icon",
+          "position"
+        ]
+      },
+      "UpdateClientPortalActionRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Title that clients see. The API removes a `<phone>` or `<address>` marker from the text that you send (e.g., \"Upload Tax Documents\")."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon name, as the client portal editor stores it. The editor defaults are: schedule `calendarday`, pay `creditcard`, contact `mail`, document `doc`, package `package`, call `phone`, googlemaps `pin`, text `doc`, link `link`, youtube, vimeo and dailymotion `circlectrlplay`, instagram `instagram`, facebook `Facebook`, twitter `Twitter` (e.g., \"doc\", \"link\")."
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Place in the list, 0 first (e.g., 0, 1, 2)."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Line under the title (e.g., \"Send us your forms\")."
+          },
+          "button_text": {
+            "type": "string",
+            "description": "Text on the button (e.g., \"Upload\")."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "true shows the action to clients, false hides it (e.g., true, false)."
+          },
+          "config": {
+            "type": "object",
+            "description": "Type-specific settings. The API replaces the whole stored `config`, so send the current `config` with your change in it, with every key that it holds, for example `staff` or `service` on a `schedule` action (e.g., {\"url\": \"https://www.irs.gov/refunds\", \"new_tab\": false}).",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Target URL of a `link` action (e.g., \"https://www.irs.gov/refunds\")."
+              },
+              "new_tab": {
+                "type": "boolean",
+                "description": "For `link`: open the URL in a new tab (e.g., true, false)."
+              },
+              "business_default": {
+                "type": "boolean",
+                "description": "For `call` and `googlemaps`: use the phone or the address of the business in place of `phone` or `address` (e.g., true, false)."
+              },
+              "phone": {
+                "type": "string",
+                "description": "Phone number of a `call` action. Used when `business_default` is not true (e.g., \"+12125550123\")."
+              },
+              "address": {
+                "type": "string",
+                "description": "Full address of a `googlemaps` action. Used when `business_default` is not true (e.g., \"350 Fifth Avenue, New York, NY\")."
+              },
+              "video_url": {
+                "type": "string",
+                "description": "Video URL of a `youtube`, `vimeo` or `dailymotion` action (e.g., \"https://www.youtube.com/watch?v=dQw4w9WgXcQ\")."
+              },
+              "username": {
+                "type": "string",
+                "description": "Account username of an `instagram`, `facebook` or `twitter` action (e.g., \"acmetax\")."
+              },
+              "text": {
+                "type": "string",
+                "description": "The content that clients see in a `text` action (e.g., \"Our office is closed on Sundays\")."
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "title",
+          "icon",
+          "position"
+        ]
+      },
+      "ReorderClientPortalActionsRequest": {
+        "type": "object",
+        "properties": {
+          "actions": {
+            "type": "array",
+            "description": "The actions in the new order (e.g., [{\"uid\": \"p8d4s6f1g7h2j9k3\"}, {\"uid\": \"k3v9x2m7q1w8e5r4\"}]).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "uid": {
+                  "type": "string",
+                  "description": "UID of the action (e.g., \"k3v9x2m7q1w8e5r4\")."
+                }
+              },
+              "required": [
+                "uid"
+              ]
+            }
+          }
+        },
+        "required": [
+          "actions"
+        ]
+      },
+      "ErrorResponse_web_presence_actions": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "success",
+          "errors"
+        ]
       }
     },
     "securitySchemes": {
@@ -5247,6 +6392,12 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "**Staff tokens** — business context is taken from the token for conversations."
+      },
+      "WebPresenceActions": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Provide a valid bearer token in the Authorization header."
       },
       "WidgetConfigurations": {
         "type": "http",
@@ -5268,6 +6419,10 @@
     {
       "name": "AI Receptionist Conversation",
       "description": "Persisted AI Receptionist conversations for the authenticated business (**Staff tokens**)."
+    },
+    {
+      "name": "Client Portal Actions",
+      "description": "Action buttons of the client portal under `/business/web_presence/v2/actions`."
     }
   ]
 }
