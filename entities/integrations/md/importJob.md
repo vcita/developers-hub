@@ -9,11 +9,10 @@ Defines an import job for validating or executing bulk data imports, with progre
 | uid | Unique identifier of the import job | string | Yes |
 | provider_type | The type of import provider | string (enum: `excel`, `import_job`) | Yes |
 | provider_data | The data used by the provider to import the records | object | Yes |
-| job_type | The type of job operation. 'validate' will go over the lines and return errors, use /v3/integrations/import_job_items to get detailed errors about each line.
-'execute' will run the import job. use /v3/integrations/import_job to get the progress of the import task. | string (enum: `validate`, `execute`) | Yes |
+| job_type | The type of job operation. 'validate' will go over the lines and return errors, use /v3/integrations/import_job_items to get detailed errors about each line.<br />'execute' will run the import job. use /v3/integrations/import_job to get the progress of the import task. | string (enum: `validate`, `execute`) | Yes |
 | status | Current status of the import job | string (enum: `pending`, `processing`, `done`, `error`) | Yes |
 | error_message | Error message if the job failed | string | Yes |
-| progress |  | object | Yes |
+| progress | Counters that show how many records of the import job are processed, failed and pending. | object | Yes |
 | created_at | Creation timestamp | string | Yes |
 | updated_at | Last update timestamp | string | Yes |
 | metadata | Additional metadata for the import job | object |  |
