@@ -16,7 +16,7 @@ A BizAI chat of one staff member (BizAI 2.0). A chat holds the messages between 
 | unread | True when the chat has a message that arrived after the staff member last opened the chat (`last_activity_at` is later than `last_opened_at`). Used by phase 2 chats that start without the panel. | boolean | Yes |
 | needs_confirmation | True when the last reply of the agent waits for the staff member to confirm or cancel an action. False otherwise. | boolean | Yes |
 | last_activity_at | The date and time of the last message in the chat, in ISO 8601 format (e.g., "2026-12-08T09:15:00Z"). The history list is sorted by it, newest first. Equal to `created_at` until the first message is stored. | string | Yes |
-| last_opened_at | The date and time when the staff member last opened the chat, in ISO 8601 format (e.g., "2026-12-08T09:16:00Z"). The client sets it when the staff member opens the chat, which clears `unread`. Null until the chat is opened for the first time. | string |  |
+| last_opened_at | The date and time when the staff member last opened the chat, in ISO 8601 format (e.g., "2026-12-08T09:16:00Z"). The client sets it when the staff member opens the chat, which clears `unread`. The service stores its own current time (at least `last_activity_at`), not the value sent. Null until the chat is opened for the first time. | string |  |
 | created_at | The date and time when the chat was created, in ISO 8601 format (e.g., "2026-12-08T09:00:00Z"). | string | Yes |
 | updated_at | The date and time when the chat was last updated, in ISO 8601 format (e.g., "2026-12-08T09:16:00Z"). | string | Yes |
 
