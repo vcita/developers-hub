@@ -12,6 +12,9 @@ Represents an app that can be installed and used on the inTandem platform.
 | redirect_uri | The app main landing page. The platform uses this URI when opening the app. | string | Yes |
 | app_host | Computed URL used by the platform to open the app (based on `redirect_uri` plus runtime query parameters). | string |  |
 | url_params | A list of standard platform context parameters that the platform injects into the query string when building `app_host`. Each value is a predefined key whose value is resolved at runtime by the platform (e.g., selecting "business_uid" causes the caller's business UID to be appended as `?business_uid=...`).<br /><br />This is different from the `additional_params` entry in `extensions`, which defines custom, app-specific key-value pairs that are also appended to the URL. | array of strings |  |
+| api_uri | The URL of the application's API backend. Used to configure the app backend for notifications, communication, payment gateways, etc. Available to all token types. | string |  |
+| access_token_format | Format of access tokens issued for this app. Determines whether tokens are opaque or JWT. | string |  |
+| client_auth_jwks_uri | URI returning the JSON Web Key Set used to authenticate the app via Private Key JWT instead of a client secret. | string |  |
 | app_types | A list of app types / integration points associated with the app. This mirrors core's `app_type` field and is related to (and can be derived from) the app's extension configuration.<br /><br />Valid values are based on core validation rules and may include internal-only values. | array of strings |  |
 | open_in_new_tab | Whether the app is opened in a new browser tab instead of an in-product iframe. | boolean |  |
 | supported_in_mobile | Whether the app is supported in mobile experiences. | boolean |  |
@@ -21,8 +24,9 @@ Represents an app that can be installed and used on the inTandem platform.
 | assignment_types | How the app is available to the caller. An app can have multiple assignment types simultaneously. Heuristics: `installed` and `internal` cannot happen at the same time. The only combination is `installed` + `directory_offering`. | array of strings | Yes |
 | owner | Whether the caller is the owner of the app. For Internal tokens, apps with no owning directory are returned with `owner=true`. | boolean |  |
 | app_market | App market metadata shown to users in the app market. | object |  |
-| internal | Internal-runtime app metadata used by clients that render the app shell. | object |  |
+| internal | Internal-runtime app metadata used by clients that render the app shell. Available to all token types. | object |  |
 | extensions | Developer-provided extension configuration entries. Each entry contains a `type` key identifying the extension and a `value` key holding its configuration. Only extensions with non-empty values are included. The array contains at most one entry per `type`. | array of objects |  |
+| directory_uid | UID of the directory that owns the app. Returned only for Directory and Internal tokens. Null for platform-owned apps with no owning directory. | string |  |
 | created_at | Timestamp indicating when the app was created. | string | Yes |
 | updated_at | Timestamp indicating when the app was last updated. | string | Yes |
 
@@ -44,7 +48,6 @@ Represents an app that can be installed and used on the inTandem platform.
 
 | Name | Description | Type | Required |
 | --- | --- | --- | --- |
-| api_uri | Link to the application's API. | string |  |
 | full_screen | Whether the app is opened in a full screen mode. | boolean |  |
 | deep_link | Deep link to an inner product page. | object |  |
 
@@ -64,6 +67,9 @@ JSON
     "staff_uid",
     "language"
   ],
+  "api_uri": "https://calendar-sync.example.com/api",
+  "access_token_format": "jwt",
+  "client_auth_jwks_uri": "https://calendar-sync.example.com/.well-known/jwks.json",
   "app_types": [
     "communication",
     "menu_items"
@@ -111,7 +117,6 @@ JSON
     "personal_connection": true
   },
   "internal": {
-    "api_uri": "https://calendar-sync.example.com/api",
     "full_screen": false,
     "deep_link": {
       "path": "/apps/calendar_sync/settings",
@@ -121,6 +126,7 @@ JSON
     }
   },
   "owner": true,
+  "directory_uid": "dir_4f8b1c2d3e4f",
   "extensions": [
     {
       "type": "menu_items",

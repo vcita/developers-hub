@@ -11,6 +11,7 @@ Defines a type/category of resource required by services (e.g., room type).
 | updated_at | Last update date and time | string |  |
 | name | The name of the resource type | string | Yes |
 | services | Array of service UIDs that require this resource type | array of strings |  |
+| deleted_at | Soft delete timestamp. Null for active resource types | string |  |
 
 ## Example
 
@@ -23,8 +24,9 @@ JSON
   "updated_at": "2023-06-15T14:45:10Z",
   "name": "Treatment Room",
   "services": [
-    "service_uid_1",
-    "service_uid_2"
-  ]
+    "treatment-service-uid",
+    "consultation-service-uid"
+  ],
+  "deleted_at": null
 }
 ```

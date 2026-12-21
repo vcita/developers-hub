@@ -15,14 +15,17 @@ function isPlainObject(val) {
   return val && typeof val === 'object' && !Array.isArray(val);
 }
 
+function refName(ref) {
+  return ref.split('/').pop().replace(/\.json$/i, '');
+}
+
 function renderType(schema) {
   if (!schema) return 'unknown';
   if (schema.$ref) {
-    const ref = schema.$ref;
-    const name = ref.split('/').pop();
-    return `ref to ${name}`;
+    return `${refName(schema.$ref)} object`;
   }
   if (schema.type === 'array') {
+    if (schema.items && schema.items.$ref) return `array of ${refName(schema.items.$ref)} objects`;
     return `array of ${renderType(schema.items)}s`;
   }
   if (schema.type) return schema.type;
@@ -97,8 +100,10 @@ function generateMarkdown(entityName, schema) {
   // Render nested known objects as subsections for one level (display/context/target/status etc.)
   if (schema.properties) {
     for (const [propName, propSchema] of Object.entries(schema.properties)) {
-      if (propSchema && propSchema.type === 'object' && propSchema.properties) {
-        const subTable = renderProperties(propSchema.properties, propSchema.required);
+      // An array of inline objects gets the same table for its items.
+      const sub = propSchema && propSchema.type === 'array' ? propSchema.items : propSchema;
+      if (sub && sub.type === 'object' && sub.properties) {
+        const subTable = renderProperties(sub.properties, sub.required);
         if (subTable) {
           sections.push(`\n\n### ${titleCase(propName)} Properties\n\n${subTable}`);
         }

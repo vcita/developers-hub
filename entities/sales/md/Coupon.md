@@ -6,7 +6,7 @@ Represents a discount coupon with validity window, scope, and redemption limits.
 
 | Name | Description | Type | Required |
 | --- | --- | --- | --- |
-| uid |  | string | Yes |
+| uid | The unique identifier (UID) of the coupon | string | Yes |
 | business_uid | The business the coupon belongs to | string |  |
 | coupon_name | A human-readable name for the coupon | string | Yes |
 | discount_type | Type of discount offered, fixed: for fixed amount, percent: for percentage disscount | string (enum: `fixed`, `percent`) | Yes |

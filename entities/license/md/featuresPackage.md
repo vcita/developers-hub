@@ -6,15 +6,19 @@ Defines a plan package's quotas, settings, and included features.
 
 | Name | Description | Type | Required |
 | --- | --- | --- | --- |
-| uid | Unique identifier for the plan package. | integer |  |
+| id | Unique identifier for the plan package. | integer | Yes |
+| uid | Unique identifier for the plan package (string format). | string |  |
 | name | Internal name of the plan package. | string | Yes |
 | display_name | Display name of the plan package shown to users. | string | Yes |
 | quotas | Quotas and limits for the plan package. | object |  |
 | settings | Settings and configurations for the plan package. | object |  |
 | free | Indicates if this is a free plan package. | boolean | Yes |
-| created_at | Timestamp when the plan package was created. | string | Yes |
-| updated_at | Timestamp when the plan package was last updated. | string | Yes |
+| created_at | When the package was created, formatted for display (e.g., "Wed, May 29, 2013 at 12:21pm") — not ISO-8601. | string | Yes |
+| updated_at | When the package was last updated, formatted for display (e.g., "Thu, September 03 at 9:50am") — not ISO-8601. | string | Yes |
 | features | List of features included in the plan package. | array of objects | Yes |
+| staff_slots | Number of staff seats included in the package (e.g., 1, 5) | integer |  |
+| deprecated | Whether the package is deprecated and no longer offered to new businesses (e.g., true, false) | boolean |  |
+| is_template | Whether the package is a reusable configuration template rather than a package businesses subscribe to (e.g., true, false) | boolean |  |
 
 ### Quotas Properties
 
@@ -33,9 +37,17 @@ Defines a plan package's quotas, settings, and included features.
 
 | Name | Description | Type | Required |
 | --- | --- | --- | --- |
-| disable_add_staff_button | Whether the add staff button is disabled. | boolean |  |
-| disable_staff_slots | Whether staff slots are disabled. | boolean |  |
+| disable_add_staff_button | Whether the add staff button is disabled. May return boolean (true/false) or string values (e.g., "true" or "false"). | boolean,string,null |  |
+| disable_staff_slots | Whether staff slots are disabled. May return boolean (true/false) or string values (e.g., "true" or "false"). | boolean,string,null |  |
 | disable_sms_purchase_button | Whether the SMS purchase button is disabled. | boolean |  |
+
+### Features Properties
+
+| Name | Description | Type | Required |
+| --- | --- | --- | --- |
+| id | Unique identifier for the feature. | integer | Yes |
+| name | Internal name of the feature. | string | Yes |
+| description | Description of what the feature provides. | string |  |
 
 ## Example
 
@@ -60,8 +72,8 @@ JSON
     "booking_credit": 500
   },
   "settings": {
-    "disable_add_staff_button": true,
-    "disable_staff_slots": true,
+    "disable_add_staff_button": "true",
+    "disable_staff_slots": "true",
     "disable_sms_purchase_button": true
   },
   "free": true,
@@ -83,6 +95,7 @@ JSON
       "name": "invoicing_features",
       "description": "Allow invoicing for an account (payments module sub feature)"
     }
-  ]
+  ],
+  "is_template": false
 }
 ```

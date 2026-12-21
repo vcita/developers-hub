@@ -11,8 +11,8 @@ Configures external review sharing settings for a business by platform.
 | external_review_site_display_name | Specifies the display name of the external review site receiving the review. | string |  |
 | display_platform_review_consent | Whether to prompt clients to leave a public review on Google or Facebook after submitting a review. | boolean |  |
 | display_review_sharing_consent | Enables the client to decide whether their review is shared with that external review site. | boolean |  |
-| platform_id | The ID of the external review platform (1=Google, 2=Facebook) | integer |  |
-| platform_name | The name of the external review platform | string (enum: `Google`, `Facebook`) |  |
+| platform_id | The ID of the external review platform (1=Google, 2=Facebook). Null if no platform is configured. | integer,null |  |
+| platform_name | The name of the external review platform. Null if no platform is configured. | string,null (enum: `Google`, `Facebook`, `null`) |  |
 | platform_params | Platform-specific parameters needed to properly route the review | object |  |
 
 ## Example
