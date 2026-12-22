@@ -21,7 +21,6 @@ A sales estimate document with items, totals, client details, and status.
 | status | The current status of the estimate | string (enum: `draft`, `issued`, `approved`, `rejected`, `invoiced`) | Yes |
 | items |  | array of objects | Yes |
 | note | Additional note regarding the estimate | string |  |
-| additional_recipients | CC email recipients (array of email strings). comma separated | array of strings |  |
 | source_data |  | object |  |
 | staff_uid | Identifier for the staff member handling the estimate | string |  |
 | title | Title of the estimate | string |  |
@@ -70,9 +69,6 @@ JSON
     }
   ],
   "note": "Estimate for your service",
-  "additional_recipients": [
-    "accounting@example.com"
-  ],
   "source_data": {
     "campaign": null,
     "channel": "",
