@@ -1,16 +1,15 @@
-## StaffChat
+## BizAIStaffChat
 
-A BizAI chat of one staff member (BizAI 2.0). A chat holds the messages between the staff member and the BizAI agent, and stays in the staff member's chat history until it is deleted. Every chat belongs to one business and one staff member, and only that staff member can read or change it. The messages of a chat are StaffChatMessage entities. Not to be confused with BizAIChat, the chat of BizAI 1.0.
+A BizAI chat of one staff member (BizAI 2.0). A chat holds the messages between the staff member and the BizAI agent, and stays in the staff member's chat history until it is deleted. Every chat belongs to one business and one staff member, and only that staff member can read or change it. The messages of a chat are BizAIStaffChatMessage entities. Not to be confused with BizAIChat, the chat of BizAI 1.0.
 
 ## Properties
 
 | Name | Description | Type | Required |
 | --- | --- | --- | --- |
 | uid | The unique identifier of the chat (e.g., "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47"). It is also the conversation identifier that the BizAI agent uses for this chat. | string | Yes |
-| business_uid | The unique identifier of the business that owns the chat (e.g., "k98axtpqg7h1whh6"). Set from the token. A request never sets it. | string | Yes |
 | staff_uid | The unique identifier of the staff member who owns the chat (e.g., "0fdf1a4928dc79b3"). Set from the token. Another staff member gets 404 for this chat. | string | Yes |
 | title | The title of the chat that the history list shows (e.g., "Reschedule Dana's appointment"). The agent sets it from the chat topic, and the staff member can rename the chat. Null until the first title is known. | string |  |
-| status | The state of the chat in the history list.<br /><br />* `active` - The chat shows in the main history list. A new chat is active.<br />* `archived` - The staff member archived the chat. It shows only in the archived list and in search. Set it back to `active` to restore the chat.<br /><br />A deleted chat is not returned at all. | string (enum: `active`, `archived`) | Yes |
+| status | The state of the chat in the history list.<br /><br />* `active` - The chat shows in the main history list. A new chat is active.<br />* `archived` - The staff member archived the chat. It shows only in the archived list and in search. Set it back to `active` to restore the chat.<br />* `deleted` - The staff member deleted the chat. The API never returns a deleted chat. | string (enum: `active`, `archived`, `deleted`) | Yes |
 | source | What started the chat. The history list and the chat show an icon for it.<br /><br />* `user` - The staff member started the chat in the BizAI panel.<br />* `pulse` - The staff member opened a Pulse recommendation and sent the first message about it. `recommendation_uid` names the recommendation.<br />* `internal_service` - A vcita service started the chat without the BizAI panel (phase 2).<br />* `partner_app` - The staff member started the chat in an app that they connected to BizAI (over MCP).<br /><br />Set on create and never changed. | string (enum: `user`, `pulse`, `internal_service`, `partner_app`) | Yes |
 | recommendation_uid | The unique identifier of the Pulse recommendation that the chat is about (e.g., "rec_7h2k9m4p1q8w"). Set only when `source` is `pulse`, on create, and never changed. A staff member has at most one chat per recommendation: a create with a recommendation that already has a chat of this staff member returns 409, and the client lists the chats with the `recommendation_uid` filter to find it. | string |  |
 | unread | True when the chat has a reply that the staff member did not see (`last_activity_at` is later than `last_opened_at`). The staff member's own message, a reply that they stopped and a reply that they got in a connected app do not make the chat unread. | boolean | Yes |
@@ -27,7 +26,6 @@ JSON
 ```json
 {
   "uid": "0b6f2c1e-8d4a-4f3b-9c7e-2a5d1f9e3b47",
-  "business_uid": "k98axtpqg7h1whh6",
   "staff_uid": "0fdf1a4928dc79b3",
   "title": "Reschedule Dana's appointment",
   "status": "active",
