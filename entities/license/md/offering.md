@@ -22,6 +22,7 @@ An Offering represents a commercial agreement in the inTandem platform, describi
 | trial_period | Number of days for the trial period. If not specified or set to 0, it indicates no trial period is offered. | number |  |
 | reporting_tags | A list of tags to be used for reporting purposes. Tags categorize offerings for analytics and billing reports. Common tags include: **base** for standard base offerings; **free** for free tier offerings; **trial** for trial-period offerings; **ghost** for internal/hidden offerings; **business_management** for business management related offerings; **sandbox** for test environment offerings; **core** for core platform offerings. | array of strings |  |
 | availability_rules | Availability rules for the offering, keyed by rule type. When present, a business only receives this offering as a bundled item if it satisfies every rule (direct subscription and catalog visibility are not gated). Empty or omitted means available everywhere. The only supported rule is `geo_location` (e.g., { "geo_location": { "allow": ["US"], "deny": [] } }). | object |  |
+| internal_description | Internal note that explains the offering to admins, for example which partner or deal it belongs to. Returned only to Admin tokens. Other tokens do not receive this field. Optional, up to 50 characters. Leading and trailing spaces are removed. Send `null` or an empty string to clear it. Omit it to keep the current value (e.g., "Grow for partner X"). | string |  |
 
 ### Prices Properties
 
@@ -76,6 +77,7 @@ JSON
       ],
       "deny": []
     }
-  }
+  },
+  "internal_description": "Grow for partner X"
 }
 ```
