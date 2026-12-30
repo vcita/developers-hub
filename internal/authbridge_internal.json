@@ -235,9 +235,406 @@
                     }
                 ]
             }
+        },
+        "/v3/integrations/idp_user_invitations": {
+            "post": {
+                "operationId": "createIdpUserInvitation",
+                "summary": "Send an Ory invite, activation, confirmation or reset link to a staff",
+                "description": "[Internal use only] core calls this through APIGW, with the Directory token of the staff's directory, to send or resend the Ory staff invite, and the activation, confirmation and reset password emails. With the confirmation email, `return_query` gives the query keys of the page that the link returns to (`/my/account_activation/email_validation`). core keeps no mapping uid after the staff is created, so it names the staff by `actor_uid`. Auth Bridge finds the staff's IDP actor mapping in the token's directory and runs the directory's `invite_idp_user` action. For an Ory directory the action asks oryidp, which makes the Kratos recovery link (valid 72 hours) and asks core to queue the email. oryidp allows at most 5 emails per staff per hour, all kinds together. Auth Bridge passes an oryidp 4xx through with the same status; a 5xx or no answer becomes `502`. Auth Bridge stops the call after 15 seconds (`408`). Available for **Directory tokens**.",
+                "tags": [
+                    "Invitations"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IdpUserInvitationRequest"
+                            },
+                            "examples": {
+                                "activation": {
+                                    "summary": "The activation email",
+                                    "value": {
+                                        "actor_type": "staff",
+                                        "actor_uid": "33r1qzfqywlohsht",
+                                        "email": "activation"
+                                    }
+                                },
+                                "confirmation": {
+                                    "summary": "The confirmation email, with the query of its return page",
+                                    "value": {
+                                        "actor_type": "staff",
+                                        "actor_uid": "33r1qzfqywlohsht",
+                                        "email": "confirmation",
+                                        "return_query": {
+                                            "email": "amFuZUBleGFtcGxlLmNvbQ==",
+                                            "o": "m"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The link is made and the email is queued.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {}
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                "example": {
+                                    "success": true,
+                                    "data": {}
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The body is not valid: `actor_type` is not `staff`, `actor_uid` is empty, `email` is not one of the values, or `return_query` breaks its rules (not an object, an email other than `confirmation`, a key other than `email` and `o`, a value that is not a string, or an `o` longer than 32 characters).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "examples": {
+                                    "email": {
+                                        "summary": "An unknown email",
+                                        "value": {
+                                            "success": false,
+                                            "errors": [
+                                                {
+                                                    "code": "bad_request",
+                                                    "message": "email must be one of the following values: invite, activation, confirmation, reset"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "return_query_email": {
+                                        "summary": "return_query with an email other than confirmation",
+                                        "value": {
+                                            "success": false,
+                                            "errors": [
+                                                {
+                                                    "code": "bad_request",
+                                                    "message": "return_query is allowed only with the email confirmation"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "return_query_key": {
+                                        "summary": "return_query with an unknown key",
+                                        "value": {
+                                            "success": false,
+                                            "errors": [
+                                                {
+                                                    "code": "bad_request",
+                                                    "message": "return_query accepts only the keys email and o"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "return_query_o": {
+                                        "summary": "An o longer than 32 characters",
+                                        "value": {
+                                            "success": false,
+                                            "errors": [
+                                                {
+                                                    "code": "bad_request",
+                                                    "message": "return_query.o must be at most 32 characters"
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The token is missing or not valid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "errors": [
+                                        {
+                                            "code": "unauthorized",
+                                            "message": "Unauthorized"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The token is not a Directory token.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "errors": [
+                                        {
+                                            "code": "forbidden",
+                                            "message": "Forbidden resource"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The staff has no IDP actor mapping in the token's directory.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "errors": [
+                                        {
+                                            "code": "not_found",
+                                            "message": "IDP actor mapping not found"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "408": {
+                        "description": "The call took more than 15 seconds.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "errors": [
+                                        {
+                                            "code": "timeout",
+                                            "message": "Request Timeout"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "oryidp refused: the staff's Ory identity belongs to another staff.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "errors": [
+                                        {
+                                            "code": "duplicate",
+                                            "message": "The Ory identity belongs to another staff"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "oryidp refused: the staff is not an active staff of this directory, its Ory identity does not exist or is blocked, or the directory has no Kratos admin.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "errors": [
+                                        {
+                                            "code": "invalid",
+                                            "message": "The Ory identity of the staff is blocked"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "More than 5 emails for this staff in one hour.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "errors": [
+                                        {
+                                            "code": "too_many_requests",
+                                            "message": "Too many invitations for this staff"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "An unexpected error, for example a directory with no `invite_idp_user` action.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "errors": [
+                                        {
+                                            "code": "unexpected",
+                                            "message": "Internal server error"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "oryidp failed or did not answer (for example, it could not claim the staff's Ory identity).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                },
+                                "example": {
+                                    "success": false,
+                                    "errors": [
+                                        {
+                                            "code": "unexpected",
+                                            "message": "Internal server error"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "x-internal": true
+            }
         }
     },
     "components": {
+        "schemas": {
+            "IdpUserInvitationRequest": {
+                "type": "object",
+                "required": [
+                    "actor_type",
+                    "actor_uid"
+                ],
+                "properties": {
+                    "actor_type": {
+                        "type": "string",
+                        "enum": [
+                            "staff"
+                        ],
+                        "description": "The actor type. Only `staff` (e.g., \"staff\")."
+                    },
+                    "actor_uid": {
+                        "type": "string",
+                        "description": "The staff uid (e.g., \"33r1qzfqywlohsht\")."
+                    },
+                    "email": {
+                        "type": "string",
+                        "enum": [
+                            "invite",
+                            "activation",
+                            "confirmation",
+                            "reset"
+                        ],
+                        "default": "invite",
+                        "description": "The email that carries the link. **invite**: the staff invite email (the default when absent). **activation**: the account activation email. **confirmation**: the email confirmation email. **reset**: the reset password email; after the new password the staff lands where a login lands (e.g., \"invite\", \"reset\")."
+                    },
+                    "return_query": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Query keys for the page that the confirmation link returns to. Only with the email `confirmation`. Only the keys `email` and `o`, each a string (e.g., {\"email\": \"amFuZUBleGFtcGxlLmNvbQ==\", \"o\": \"m\"}).",
+                        "properties": {
+                            "email": {
+                                "type": "string",
+                                "description": "Base64 of the email address (e.g., \"amFuZUBleGFtcGxlLmNvbQ==\")."
+                            },
+                            "o": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "description": "At most 32 characters (e.g., \"m\")."
+                            }
+                        }
+                    }
+                }
+            },
+            "ErrorResponse": {
+                "type": "object",
+                "description": "Standard v3 error envelope.",
+                "properties": {
+                    "success": {
+                        "type": "boolean",
+                        "enum": [
+                            false
+                        ]
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "field": {
+                                    "type": "string",
+                                    "description": "The request field that failed, when one field is the cause (e.g., \"email\")."
+                                },
+                                "code": {
+                                    "type": "string",
+                                    "description": "The error code (e.g., \"not_found\")."
+                                },
+                                "message": {
+                                    "type": "string",
+                                    "description": "A text for logs and support (e.g., \"IDP actor mapping not found\")."
+                                }
+                            },
+                            "required": [
+                                "code",
+                                "message"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "success",
+                    "errors"
+                ]
+            }
+        },
         "responses": {
             "ErrorResponse": {
                 "description": "Error response",
