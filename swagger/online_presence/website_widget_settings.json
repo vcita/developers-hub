@@ -1,0 +1,435 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Online Presence — Website Widget Settings",
+    "description": "APIs under `/v3/online_presence/website_widget_settings` that read and switch the widget that a business website shows: the AI Webchat widget or the legacy pop-up widget. The website keeps the legacy widget embed code. After a switch, that embed code loads the selected widget, as it does after a switch in the widget editor.",
+    "version": "3.0.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "Website Widget Settings",
+      "description": "The widget that the website of the authenticated business shows (**Staff and Directory tokens**)."
+    }
+  ],
+  "servers": [
+    {
+      "url": "https://api.vcita.biz",
+      "description": "API Gateway server"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "WebsiteWidgetSettings": {
+        "type": "object",
+        "description": "The widget that the business website shows.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "web_ai_widget",
+              "legacy_pop_up"
+            ],
+            "description": "**web_ai_widget**: the legacy widget embed code on the business website loads the AI Webchat widget. **legacy_pop_up**: the legacy widget embed code loads the legacy pop-up widget. The value tells what the legacy embed code loads. A website that has the AI Webchat widget embed code placed directly reads as legacy_pop_up (e.g., \"web_ai_widget\", \"legacy_pop_up\")."
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "example": {
+          "type": "web_ai_widget"
+        }
+      },
+      "UpdateWebsiteWidgetSettingsRequest": {
+        "type": "object",
+        "description": "The widget that the business website must show.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "web_ai_widget",
+              "legacy_pop_up"
+            ],
+            "description": "**web_ai_widget**: switch the website to the AI Webchat widget. **legacy_pop_up**: switch the website back to the legacy pop-up widget (e.g., \"web_ai_widget\", \"legacy_pop_up\")."
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "OnBehalfOf": {
+        "name": "X-On-Behalf-Of",
+        "in": "header",
+        "required": false,
+        "description": "The UID of the business that a Directory token acts for. Required with a Directory token, because a Directory token carries no business on its own. The business must belong to the directory (e.g., \"x8kq2m4v7z1c9b3n\").",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Staff token, or Directory token with the X-On-Behalf-Of header"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/v3/online_presence/website_widget_settings": {
+      "get": {
+        "tags": [
+          "Website Widget Settings"
+        ],
+        "summary": "Retrieve the WebsiteWidgetSettings",
+        "description": "Returns the widget that the website of the authenticated business shows. Available for **Staff and Directory tokens**. A Directory token must send the X-On-Behalf-Of header. Client tokens are refused.",
+        "operationId": "getWebsiteWidgetSettings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OnBehalfOf"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Website widget settings retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WebsiteWidgetSettings"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "type": "legacy_pop_up"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized — missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Unauthorized"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden — the token does not act for a business (for example, a Directory token without the X-On-Behalf-Of header), or it is a Client token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Business authentication required"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Request Timeout — the request took too long. Retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable — the website widget could not be read. Retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "message": "Website widget: could not read the website widget"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Website Widget Settings"
+        ],
+        "summary": "Update the WebsiteWidgetSettings",
+        "description": "Switches the widget that the website of the authenticated business shows. The website needs no change: its legacy widget embed code loads the selected widget.\n\nBefore a switch to **web_ai_widget**, the legacy widget settings are copied to the AI Webchat widget when the business never saved AI Webchat widget settings, as the widget editor does. A request for the widget that the website already shows changes nothing and returns 200.\n\nAvailable for **Staff and Directory tokens**. A Directory token must send the X-On-Behalf-Of header. Client tokens are refused.",
+        "operationId": "updateWebsiteWidgetSettings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OnBehalfOf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWebsiteWidgetSettingsRequest"
+              },
+              "examples": {
+                "switch_to_ai_webchat": {
+                  "summary": "Switch to the AI Webchat widget",
+                  "value": {
+                    "type": "web_ai_widget"
+                  }
+                },
+                "switch_to_legacy": {
+                  "summary": "Switch back to the legacy pop-up widget",
+                  "value": {
+                    "type": "legacy_pop_up"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The website shows the requested widget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "https://vcita.github.io/developers-hub/entities/response.json"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WebsiteWidgetSettings"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "type": "web_ai_widget"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request — the body is not valid JSON. The website widget did not change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "message": "Unexpected end of JSON input"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized — missing or invalid token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Unauthorized"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden — the token does not act for a business (for example, a Directory token without the X-On-Behalf-Of header), or it is a Client token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "unauthorized",
+                      "message": "Business authentication required"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Request Timeout — the request took too long. The switch can still complete after this answer. Send a GET request to read the widget that the website shows now, then retry if needed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "message": "Request Timeout"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — the copy of the legacy widget settings for this business is already running. The website widget did not change. Retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "message": "A legacy widget import is already running for this business"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity — `type` is missing or is not one of the allowed values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "field": "type",
+                      "message": "type must be one of: web_ai_widget, legacy_pop_up"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable — a backend service did not answer, or the switch was not saved. Send a GET request to read the widget that the website shows now, then retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "errors": [
+                    {
+                      "code": "invalid",
+                      "message": "The website widget was not switched"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
