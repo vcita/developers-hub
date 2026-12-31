@@ -70,6 +70,7 @@ JSON
       "state": "scheduled"
     }
   ],
+  "interaction": null,
   "card_states": {
     "int_4f8a2c": {
       "status": "confirmed"
